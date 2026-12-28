@@ -337,8 +337,12 @@
               <input id="input-hours" type="number" step="0.5" min="0" max="24" placeholder="e.g. 9" class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-red-500" />
             </div>
             <div>
-              <label for="input-week" class="block text-xs font-semibold text-gray-700 mb-1">Save to Week</label>
-              <select id="input-week" class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-red-500"></select>
+              <label class="block text-xs font-semibold text-gray-700 mb-1">Save to Week</label>
+              <input id="input-week" type="hidden" value="" />
+              <button type="button" id="btn-open-week-calendar" class="w-full rounded-xl border border-gray-300 bg-white hover:bg-gray-50 active:scale-[0.99] transition px-3 py-2.5 text-sm font-semibold text-gray-900 flex items-center justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-red-500">
+                <span id="week-picker-label" class="truncate text-left">Select Week</span>
+                <i data-lucide="calendar" class="w-4 h-4 text-red-600 shrink-0"></i>
+              </button>
             </div>
           </div>
 
@@ -651,6 +655,58 @@
     </div>
   </div>
 
+  <!-- Modal: Samsung-Style Calendar Week & Date Picker -->
+  <div id="modal-week-calendar" class="no-print hidden fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#0d0d0d] text-white w-full sm:max-w-md sm:rounded-3xl rounded-t-3xl shadow-2xl border border-white/10 overflow-hidden flex flex-col max-h-[92vh]">
+      <!-- Header -->
+      <div class="px-5 pt-4 pb-3 flex items-center justify-between border-b border-white/10">
+        <div class="flex items-center gap-2">
+          <button type="button" id="cal-prev-month" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <h3 id="cal-month-title" class="text-lg font-extrabold tracking-tight min-w-[145px] text-center">December 2026</h3>
+          <button type="button" id="cal-next-month" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <button type="button" id="btn-close-week-calendar" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-gray-300">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Weekday Headers -->
+      <div class="grid grid-cols-7 px-3 pt-3 pb-1 text-center text-[11px] font-bold tracking-wider">
+        <div class="text-gray-300">S</div>
+        <div class="text-gray-300">M</div>
+        <div class="text-gray-300">T</div>
+        <div class="text-gray-300">W</div>
+        <div class="text-gray-300">T</div>
+        <div class="text-gray-300">F</div>
+        <div class="text-red-500">S</div>
+      </div>
+
+      <!-- Calendar Days Grid -->
+      <div id="cal-days-grid" class="grid grid-cols-7 gap-y-1 px-2 py-2 overflow-y-auto flex-1"></div>
+
+      <!-- Legend -->
+      <div class="px-5 py-2 border-t border-white/10 flex items-center justify-center gap-4 text-[10px] text-gray-400">
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span> Regular hrs</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500"></span> Overtime</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Off / Comp Off</span>
+      </div>
+
+      <!-- Bottom Action Pill (Samsung Calendar style) -->
+      <div class="px-5 pt-2 pb-5">
+        <button type="button" id="cal-confirm-btn" class="w-full bg-[#1e1e1e] hover:bg-[#2a2a2a] active:scale-[0.99] transition border border-white/15 rounded-full py-3.5 px-5 flex items-center justify-between shadow-lg">
+          <span id="cal-confirm-text" class="text-sm font-bold text-white truncate">Use Selected Week</span>
+          <span class="w-7 h-7 rounded-full bg-red-600 flex items-center justify-center shrink-0">
+            <i data-lucide="plus" class="w-4 h-4 text-white"></i>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Confirm Action (replaces native confirm()) -->
   <div id="modal-confirm" class="no-print hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4">
@@ -896,6 +952,9 @@
     let confirmCallback = null;
     let weeksMonthFilter = 'DECEMBER -2026';
     let previewMonthFilter = 'DECEMBER -2026';
+    let calViewYear = 2026;
+    let calViewMonth = 11; // 0-indexed (11 = December)
+    let calSelectedIso = '2026-12-27';
 
     // Helpers
     function escapeHtml(str) {
@@ -1115,7 +1174,14 @@
         ).join('') + `</optgroup>`;
       }).join('');
 
-      selEntry.innerHTML = groupedHtml || '<option value="">Create a week first</option>';
+      const wk = getActiveWeek();
+      if (selEntry) selEntry.value = wk ? wk.id : '';
+      const pickerLbl = document.getElementById('week-picker-label');
+      if (pickerLbl) {
+        pickerLbl.textContent = wk
+          ? `${formatShortDate(wk.startDate)} – ${formatShortDate(wk.endDate)} (${wk.monthLabel.replace(' -', ' ')})`
+          : 'Tap to Select Week';
+      }
       selPrev.innerHTML = groupedHtml || '<option value="">No weeks</option>';
 
       if (selPrevMonth) {
@@ -1776,11 +1842,164 @@
       renderHeaderAndStats();
     });
 
-    document.getElementById('input-week').addEventListener('change', (e) => {
-      state.activeWeekId = e.target.value;
+    function getDaySummary(iso) {
+      let reg = 0;
+      let ot = 0;
+      let special = '';
+      for (const w of state.weeks) {
+        (w.regular || []).forEach(e => {
+          if (e.date === iso) {
+            reg += Number(e.hours) || 0;
+            if (e.items && e.items.some(i => i.activity === 'COMP OFF' || i.activity === 'FRIDAY')) {
+              special = e.items[0].activity;
+            }
+          }
+        });
+        (w.overtime || []).forEach(e => {
+          if (e.date === iso) ot += Number(e.hours) || 0;
+        });
+      }
+      return { reg, ot, special };
+    }
+
+    function renderWeekCalendar() {
+      const titleEl = document.getElementById('cal-month-title');
+      const gridEl = document.getElementById('cal-days-grid');
+      const confirmTxt = document.getElementById('cal-confirm-text');
+      const monthName = MONTHS[calViewMonth].charAt(0) + MONTHS[calViewMonth].slice(1).toLowerCase();
+      titleEl.textContent = `${monthName} ${calViewYear}`;
+
+      const first = new Date(calViewYear, calViewMonth, 1);
+      const startOffset = first.getDay(); // 0=SUN
+      const cursor = new Date(calViewYear, calViewMonth, 1 - startOffset);
+
+      // Find which week contains calSelectedIso
+      const activeWk = state.weeks.find(w => calSelectedIso >= w.startDate && calSelectedIso <= w.endDate) || getActiveWeek();
+
+      let html = '';
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(cursor);
+        d.setDate(cursor.getDate() + i);
+        const iso = toIso(d);
+        const inMonth = d.getMonth() === calViewMonth;
+        const isSat = d.getDay() === 6;
+        const isSelected = iso === calSelectedIso;
+        const inSelectedWeek = activeWk && iso >= activeWk.startDate && iso <= activeWk.endDate;
+        const sum = getDaySummary(iso);
+
+        let badges = '';
+        if (sum.special === 'COMP OFF') {
+          badges += `<div class="mt-0.5 text-[8px] font-bold px-1 rounded bg-amber-500/25 text-amber-300 leading-tight truncate max-w-full">OFF</div>`;
+        } else if (sum.special === 'FRIDAY') {
+          badges += `<div class="mt-0.5 text-[8px] font-bold px-1 rounded bg-emerald-500/25 text-emerald-300 leading-tight">FRI</div>`;
+        } else if (sum.reg > 0) {
+          badges += `<div class="mt-0.5 text-[8px] font-bold px-1 rounded bg-blue-500/25 text-blue-300 leading-tight">${formatHours(sum.reg)}h</div>`;
+        }
+        if (sum.ot > 0) {
+          badges += `<div class="mt-0.5 text-[8px] font-bold px-1 rounded bg-red-600/35 text-red-300 leading-tight">+${formatHours(sum.ot)} OT</div>`;
+        }
+
+        const cellBg = isSelected
+          ? 'bg-white/15 ring-1 ring-white/70 rounded-xl'
+          : inSelectedWeek
+            ? 'bg-red-600/15 border-y border-red-500/30'
+            : 'hover:bg-white/5 rounded-lg';
+
+        const numColor = !inMonth
+          ? 'text-gray-600'
+          : isSat
+            ? 'text-red-400'
+            : 'text-white';
+
+        const numBadge = isSelected
+          ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white text-black text-xs font-extrabold">${d.getDate()}</span>`
+          : `<span class="inline-flex items-center justify-center w-6 h-6 text-xs font-bold ${numColor}">${d.getDate()}</span>`;
+
+        html += `
+          <button type="button" data-cal-iso="${iso}" class="cal-day-btn min-h-[58px] p-1 flex flex-col items-center justify-start transition ${cellBg}">
+            ${numBadge}
+            <div class="w-full flex flex-col items-center mt-0.5">${badges}</div>
+          </button>
+        `;
+      }
+
+      gridEl.innerHTML = html;
+
+      // Update bottom pill text
+      const sd = parseLocalDate(calSelectedIso);
+      const dayLabel = sd ? `${sd.getDate()} ${MONTHS[sd.getMonth()].slice(0, 3)}` : calSelectedIso;
+      confirmTxt.textContent = activeWk
+        ? `Select ${dayLabel} (${formatShortDate(activeWk.startDate)} – ${formatShortDate(activeWk.endDate)})`
+        : `Select ${dayLabel}`;
+
+      gridEl.querySelectorAll('.cal-day-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          calSelectedIso = btn.dataset.calIso;
+          const clickedDate = parseLocalDate(calSelectedIso);
+          if (clickedDate && clickedDate.getMonth() !== calViewMonth) {
+            calViewYear = clickedDate.getFullYear();
+            calViewMonth = clickedDate.getMonth();
+          }
+          renderWeekCalendar();
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    function openWeekCalendarModal() {
+      const dateInputVal = document.getElementById('input-date').value;
+      const wk = getActiveWeek();
+      calSelectedIso = dateInputVal || (wk ? wk.startDate : toIso(new Date()));
+      const d = parseLocalDate(calSelectedIso) || new Date();
+      calViewYear = d.getFullYear();
+      calViewMonth = d.getMonth();
+      renderWeekCalendar();
+      document.getElementById('modal-week-calendar').classList.remove('hidden');
+    }
+
+    document.getElementById('btn-open-week-calendar').addEventListener('click', openWeekCalendarModal);
+    document.getElementById('btn-close-week-calendar').addEventListener('click', () => {
+      document.getElementById('modal-week-calendar').classList.add('hidden');
+    });
+    document.getElementById('cal-prev-month').addEventListener('click', () => {
+      calViewMonth -= 1;
+      if (calViewMonth < 0) {
+        calViewMonth = 11;
+        calViewYear -= 1;
+      }
+      renderWeekCalendar();
+    });
+    document.getElementById('cal-next-month').addEventListener('click', () => {
+      calViewMonth += 1;
+      if (calViewMonth > 11) {
+        calViewMonth = 0;
+        calViewYear += 1;
+      }
+      renderWeekCalendar();
+    });
+    document.getElementById('cal-confirm-btn').addEventListener('click', () => {
+      const iso = calSelectedIso;
+      document.getElementById('input-date').value = iso;
+      let match = state.weeks.find(w => iso >= w.startDate && iso <= w.endDate);
+      if (!match) {
+        const d = parseLocalDate(iso);
+        if (d && !isNaN(d)) {
+          ensureYearMonthsPresent(state, d.getFullYear());
+          match = state.weeks.find(w => iso >= w.startDate && iso <= w.endDate);
+        }
+      }
+      if (match) {
+        state.activeWeekId = match.id;
+        weeksMonthFilter = match.monthLabel;
+        previewMonthFilter = match.monthLabel;
+      }
       saveState();
+      renderWeekSelects();
       renderHeaderAndStats();
       renderActiveWeekEntries();
+      document.getElementById('modal-week-calendar').classList.add('hidden');
+      showToast(`Selected ${formatShortDate(iso)}`);
     });
 
     document.getElementById('type-regular').addEventListener('click', () => {
