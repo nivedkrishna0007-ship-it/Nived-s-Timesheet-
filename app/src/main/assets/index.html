@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nived's Timesheet</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --g4s-red: #e1251b;
+      --g4s-dark: #111827;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f3f4f6;
+      color: #111827;
+      margin: 0;
+      padding: 0;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Official PDF / Print Sheet Styling */
+    .report-sheet {
+      background: #ffffff;
+      color: #000000;
+      font-family: 'Times New Roman', Times, serif;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto 24px auto;
+      padding: 22px 26px 20px 26px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-radius: 4px;
+    }
+
+    .report-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 11px;
+      line-height: 1.25;
+      color: #000000;
+    }
+
+    .report-table th,
+    .report-table td {
+      border: 1.2px solid #000000;
+      padding: 2.5px 4px;
+      vertical-align: middle;
+      word-wrap: break-word;
+    }
+
+    .report-table th {
+      font-weight: 700;
+      text-align: center;
+      font-size: 9px;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      background: #ffffff;
+    }
+
+    .report-table td.job-blue {
+      color: #103c8c;
+      font-weight: 700;
+    }
+
+    .report-table td.hrs-cell {
+      text-align: center;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 2px 1px;
+    }
+
+    .report-table tr.data-row td {
+      min-height: 20px;
+      height: 21px;
+    }
+
+    .report-table tr.empty-row td {
+      height: 18px;
+    }
+
+    .report-table tr.total-row td {
+      font-weight: 700;
+      font-size: 10.5px;
+      height: 22px;
+      text-align: center;
+    }
+
+    .report-preview-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 8px;
+    }
+
+    .report-sheet-inner {
+      min-width: 900px;
+    }
+
+    .report-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      margin: 6px 0 8px 0;
+    }
+
+    .report-meta .meta-val {
+      border-bottom: 1.2px solid #000000;
+      padding: 0 8px 1px 4px;
+      display: inline-block;
+      min-width: 110px;
+    }
+
+    .report-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 18px;
+      font-size: 11.5px;
+      font-weight: 700;
+      gap: 16px;
+    }
+
+    .sig-dots {
+      display: inline-block;
+      border-bottom: 1.5px dotted #000000;
+      width: 155px;
+      height: 10px;
+      margin-left: 4px;
+      vertical-align: bottom;
+    }
+
+    /* Toast animation */
+    @keyframes slideUp {
+      from { transform: translate(-50%, 24px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: slideUp 0.22s ease-out forwards;
+    }
+
+    /* Exact A4 Landscape Printing */
+    @page {
+      size: A4 landscape;
+      margin: 7mm;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only-container {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .report-preview-scroll {
+        overflow: visible !important;
+        padding: 0 !important;
+      }
+      .report-sheet {
+        box-shadow: none !important;
+        margin: 0 !important;
+        padding: 4mm 4mm 2mm 4mm !important;
+        max-width: none !important;
+        width: 100% !important;
+        border-radius: 0 !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .report-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .report-sheet-inner {
+        min-width: 0 !important;
+        width: 100% !important;
+      }
+      .report-table {
+        font-size: 10px !important;
+      }
+    }
+  </style>
+  <script>
+    // Hook window.print() to native Android PrintManager (A4 Landscape PDF)
+    (function () {
+      const origPrint = window.print ? window.print.bind(window) : function () {};
+      window.print = function () {
+        if (window.AndroidBridge && typeof window.AndroidBridge.printPage === 'function') {
+          window.AndroidBridge.printPage();
+        } else {
+          origPrint();
+        }
+      };
+    })();
+  </script>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top App Header -->
+  <header class="no-print sticky top-0 z-30 bg-gray-900 text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="bg-white rounded-md px-2 py-1 flex items-center shrink-0">
+          <!-- Crisp G4S Inline SVG Logo -->
+          <svg width="46" height="22" viewBox="0 0 120 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="G4S">
+            <text x="2" y="42" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="44" fill="#111111">G</text>
+            <text x="41" y="46" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="50" fill="#E1251B">4</text>
+            <text x="76" y="42" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="44" fill="#111111">S</text>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold leading-tight tracking-tight truncate">Nived's Timesheet</h1>
+          <p id="header-emp-name" class="text-[11px] text-gray-300 truncate">G4S · NIVED RADHAKRISHNAN</p>
+        </div>
+      </div>
+
+      <!-- Desktop Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-gray-800 p-1 rounded-lg">
+        <button data-tab="entry" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Daily Entry
+        </button>
+        <button data-tab="weeks" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> Weeks
+        </button>
+        <button data-tab="preview" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF Report
+        </button>
+        <button data-tab="settings" class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="user-circle" class="w-3.5 h-3.5"></i> Profile
+        </button>
+      </nav>
+
+      <button id="btn-quick-pdf" class="bg-red-600 hover:bg-red-700 active:scale-95 transition text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 shrink-0">
+        <i data-lucide="printer" class="w-4 h-4"></i>
+        <span class="hidden sm:inline">Print / PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-4 pt-4 pb-24 md:pb-10">
+
+    <!-- Professional Profile Hero Card (visible on Entry & Weeks) -->
+    <section id="profile-hero" class="no-print mb-3 bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 text-white rounded-2xl p-4 shadow-md border border-gray-700/60">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div id="hero-avatar" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-red-600/90 ring-2 ring-white/30 flex items-center justify-center text-base sm:text-lg font-extrabold text-white shrink-0 overflow-hidden shadow">
+            NR
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-red-400">Nived's Timesheet</span>
+              <span id="hero-company-badge" class="text-[9px] font-bold bg-white/10 text-gray-200 px-2 py-0.5 rounded-full">G4S</span>
+            </div>
+            <h2 id="hero-emp-name" class="text-sm sm:text-base font-extrabold tracking-tight truncate mt-0.5">NIVED RADHAKRISHNAN</h2>
+            <p id="hero-emp-meta" class="text-[11px] text-gray-300 truncate mt-0.5">Tap Edit Profile to add Employee ID &amp; Designation</p>
+          </div>
+        </div>
+        <button type="button" id="btn-hero-edit-profile" class="shrink-0 bg-white/10 hover:bg-white/20 active:scale-95 transition text-white text-[11px] font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 border border-white/15">
+          <i data-lucide="user-pen" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Edit Profile</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Active Week Summary Strip (visible on Entry & Weeks) -->
+    <section id="summary-strip" class="no-print mb-4 grid grid-cols-3 gap-2 sm:gap-3">
+      <div class="bg-white rounded-xl p-3 shadow-sm border border-gray-200">
+        <div class="text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide">Active Week</div>
+        <div id="stat-reg-hrs" class="text-lg sm:text-2xl font-extrabold text-gray-900 mt-0.5">0 <span class="text-xs font-medium text-gray-500">reg</span></div>
+        <div id="stat-week-label" class="text-[10px] text-gray-500 truncate mt-0.5">—</div>
+      </div>
+      <div class="bg-white rounded-xl p-3 shadow-sm border border-gray-200">
+        <div class="text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide">Overtime</div>
+        <div id="stat-ot-hrs" class="text-lg sm:text-2xl font-extrabold text-red-600 mt-0.5">0 <span class="text-xs font-medium text-gray-500">hrs</span></div>
+        <div class="text-[10px] text-gray-500 mt-0.5">This week</div>
+      </div>
+      <div class="bg-white rounded-xl p-3 shadow-sm border border-gray-200">
+        <div class="text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide">Month Total</div>
+        <div id="stat-month-total" class="text-lg sm:text-2xl font-extrabold text-blue-700 mt-0.5">0 <span class="text-xs font-medium text-gray-500">hrs</span></div>
+        <div id="stat-month-ot" class="text-[10px] text-gray-500 mt-0.5">OT: 0 hrs</div>
+      </div>
+    </section>
+
+    <!-- TAB 1: DAILY ENTRY -->
+    <section id="view-entry" class="no-print space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-2 bg-gray-50">
+          <div>
+            <h2 id="entry-form-title" class="text-sm font-bold text-gray-900">Add Daily Timesheet Entry</h2>
+            <p class="text-[11px] text-gray-500">Data saves automatically on your phone.</p>
+          </div>
+          <button id="btn-cancel-edit" class="hidden text-xs font-semibold text-red-600 hover:underline px-2 py-1">Cancel Edit</button>
+        </div>
+
+        <form id="entry-form" class="p-4 space-y-4">
+          <!-- Type Switch -->
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1.5">Entry Type</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="type-regular" class="py-2.5 px-3 rounded-xl border-2 text-xs font-bold transition flex items-center justify-center gap-1.5">
+                <i data-lucide="briefcase" class="w-4 h-4"></i> Regular Hours
+              </button>
+              <button type="button" id="type-overtime" class="py-2.5 px-3 rounded-xl border-2 text-xs font-bold transition flex items-center justify-center gap-1.5">
+                <i data-lucide="clock" class="w-4 h-4"></i> Overtime (OT)
+              </button>
+            </div>
+          </div>
+
+          <!-- Date & Hours -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="input-date" class="block text-xs font-semibold text-gray-700 mb-1">Date</label>
+              <input id="input-date" type="date" required class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </div>
+            <div>
+              <label for="input-hours" class="block text-xs font-semibold text-gray-700 mb-1">Hours Worked</label>
+              <input id="input-hours" type="number" step="0.5" min="0" max="24" placeholder="e.g. 9" class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </div>
+            <div>
+              <label for="input-week" class="block text-xs font-semibold text-gray-700 mb-1">Save to Week</label>
+              <select id="input-week" class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-red-500"></select>
+            </div>
+          </div>
+
+          <!-- Special Day Quick Chips (Regular only) -->
+          <div id="special-day-row" class="flex flex-wrap gap-2 items-center">
+            <span class="text-[11px] font-semibold text-gray-500">Quick Fill:</span>
+            <button type="button" id="chip-comp-off" class="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-full hover:bg-amber-100">COMP OFF (9h)</button>
+            <button type="button" id="chip-friday" class="text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-full hover:bg-emerald-100">FRIDAY (Off)</button>
+            <button type="button" id="chip-copy-prev" class="text-[11px] font-semibold bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-1 rounded-full hover:bg-blue-100">Copy Last Entry</button>
+          </div>
+
+          <!-- Quick Presets Selector -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-semibold text-gray-700">Tap Preset to Fill Job / Location / Activity</label>
+            </div>
+            <div id="preset-chips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Job / Location / Activity Items (Supports Multi-Job Days!) -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold text-gray-700">Job / Project Details</label>
+              <button type="button" id="btn-add-job-line" class="text-xs font-semibold text-blue-700 hover:text-blue-900 flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add 2nd Job (Same Day)
+              </button>
+            </div>
+            <div id="job-lines-container" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Remarks -->
+          <div>
+            <label for="input-remarks" class="block text-xs font-semibold text-gray-700 mb-1">Remarks (Optional)</label>
+            <input id="input-remarks" type="text" placeholder="e.g. Muscat to Salalah Travel (Sat)" class="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+          </div>
+
+          <!-- Submit Button -->
+          <button type="submit" id="btn-save-entry" class="w-full bg-gray-900 hover:bg-black active:scale-[0.99] transition text-white font-bold text-sm py-3 rounded-xl flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="save" class="w-4 h-4"></i> Save Entry
+          </button>
+        </form>
+      </div>
+
+      <!-- Recent Entries in Active Week -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+          <h3 class="text-sm font-bold text-gray-900">Entries in Selected Week</h3>
+          <span id="active-week-entry-count" class="text-xs font-semibold text-gray-500">0 entries</span>
+        </div>
+        <div id="active-week-entries-list" class="divide-y divide-gray-100"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: WEEKS -->
+    <section id="view-weeks" class="no-print hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-gray-900">Saved Weeks</h2>
+        <button id="btn-open-new-week" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="calendar-plus" class="w-4 h-4"></i> New Week
+        </button>
+      </div>
+      <div id="weeks-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- TAB 3: PDF REPORT PREVIEW -->
+    <section id="view-preview" class="hidden space-y-3">
+      <!-- Controls bar (hidden on print) -->
+      <div class="no-print bg-white rounded-2xl shadow-sm border border-gray-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-mode-single" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition">Selected Week</button>
+          <button id="btn-mode-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition">All Weeks (Full PDF)</button>
+          <select id="preview-week-select" class="rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium bg-white"></select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-print-report" class="bg-red-600 hover:bg-red-700 active:scale-95 transition text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="printer" class="w-4 h-4"></i> Save / Print PDF (Landscape)
+          </button>
+        </div>
+      </div>
+
+      <p class="no-print text-[11px] text-gray-500 px-1">
+        Tip: Tap <b>Save / Print PDF</b> and choose <b>Save as PDF</b> + <b>Landscape</b> paper size in your phone's print menu. Scroll horizontally below to inspect the full sheet.
+      </p>
+
+      <!-- Rendered Official Report Sheets -->
+      <div id="pdf-sheets-container" class="print-only-container report-preview-scroll"></div>
+    </section>
+
+    <!-- TAB 4: PRESETS & SETTINGS -->
+    <section id="view-settings" class="no-print hidden space-y-4">
+      <!-- Employee Profile -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="bg-gradient-to-r from-gray-900 to-gray-800 px-4 py-5 text-white flex flex-col sm:flex-row sm:items-center gap-4">
+          <div id="profile-avatar-preview" class="w-16 h-16 rounded-full bg-red-600 ring-2 ring-white/40 flex items-center justify-center text-xl font-extrabold overflow-hidden shrink-0 shadow-md">
+            NR
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="text-[10px] font-bold uppercase tracking-widest text-red-400">Nived's Timesheet · Profile</div>
+            <div id="profile-card-name" class="text-base font-extrabold truncate mt-0.5">NIVED RADHAKRISHNAN</div>
+            <div id="profile-card-sub" class="text-xs text-gray-300 truncate">G4S Employee Profile</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <label class="cursor-pointer bg-white text-gray-900 hover:bg-gray-100 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i> Photo
+              <input id="input-profile-photo" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button type="button" id="btn-remove-photo" class="hidden bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-2.5 py-2 rounded-xl">Remove</button>
+          </div>
+        </div>
+
+        <div class="p-4 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="setting-emp-name" class="block text-xs font-semibold text-gray-700 mb-1">Full Name (Printed on PDF)</label>
+              <input id="setting-emp-name" type="text" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm font-semibold uppercase focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </div>
+            <div>
+              <label for="setting-emp-id" class="block text-xs font-semibold text-gray-700 mb-1">Employee ID / Badge No.</label>
+              <input id="setting-emp-id" type="text" placeholder="Optional" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </div>
+            <div>
+              <label for="setting-emp-role" class="block text-xs font-semibold text-gray-700 mb-1">Designation / Role</label>
+              <input id="setting-emp-role" type="text" placeholder="e.g. Technician / Engineer" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </div>
+            <div>
+              <label for="setting-emp-company" class="block text-xs font-semibold text-gray-700 mb-1">Company</label>
+              <input id="setting-emp-company" type="text" placeholder="G4S" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </div>
+            <div>
+              <label for="setting-emp-location" class="block text-xs font-semibold text-gray-700 mb-1">Location / Department</label>
+              <input id="setting-emp-location" type="text" placeholder="e.g. Muscat, Oman" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </div>
+            <div>
+              <label for="setting-emp-phone" class="block text-xs font-semibold text-gray-700 mb-1">Phone / Contact</label>
+              <input id="setting-emp-phone" type="text" placeholder="Optional" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="setting-emp-email" class="block text-xs font-semibold text-gray-700 mb-1">Email Address</label>
+              <input id="setting-emp-email" type="email" placeholder="Optional" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </div>
+          </div>
+          <div class="pt-1 flex justify-end">
+            <button id="btn-save-profile" class="w-full sm:w-auto bg-gray-900 hover:bg-black active:scale-[0.99] transition text-white text-xs font-bold px-5 py-2.5 rounded-xl flex items-center justify-center gap-1.5">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i> Save Profile
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Job Presets -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-gray-100 bg-gray-50">
+          <h2 class="text-sm font-bold text-gray-900">Saved Job / Project Presets</h2>
+          <p class="text-[11px] text-gray-500">Save frequently used sites so daily entry takes 2 taps.</p>
+        </div>
+        <form id="preset-form" class="p-4 border-b border-gray-100 grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input id="preset-job" type="text" placeholder="Job / Project No." required class="rounded-lg border border-gray-300 px-2.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-red-500" />
+          <input id="preset-loc" type="text" placeholder="Location / Client" required class="rounded-lg border border-gray-300 px-2.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-red-500" />
+          <input id="preset-act" type="text" placeholder="Activity" required class="rounded-lg border border-gray-300 px-2.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-red-500" />
+          <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center justify-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Preset
+          </button>
+        </form>
+        <div id="presets-list" class="divide-y divide-gray-100"></div>
+      </div>
+
+      <!-- Backup / Restore / Reset -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 space-y-3">
+        <h2 class="text-sm font-bold text-gray-900">Backup &amp; Data</h2>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-export-json" class="bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5">
+            <i data-lucide="download" class="w-4 h-4"></i> Backup Data (JSON)
+          </button>
+          <label class="cursor-pointer bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5">
+            <i data-lucide="upload" class="w-4 h-4"></i> Restore Backup
+            <input id="input-import-json" type="file" accept=".json" class="hidden" />
+          </label>
+          <button id="btn-reset-demo" class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Load Dec 2026 Sample
+          </button>
+          <button id="btn-clear-all" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5">
+            <i data-lucide="trash-2" class="w-4 h-4"></i> Clear All Data
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="no-print md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-200 shadow-lg">
+    <div class="grid grid-cols-4 h-16">
+      <button data-tab="entry" class="mob-tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+        <span>Entry</span>
+      </button>
+      <button data-tab="weeks" class="mob-tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+        <i data-lucide="calendar-days" class="w-5 h-5"></i>
+        <span>Weeks</span>
+      </button>
+      <button data-tab="preview" class="mob-tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+        <i data-lucide="file-text" class="w-5 h-5"></i>
+        <span>PDF</span>
+      </button>
+      <button data-tab="settings" class="mob-tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+        <i data-lucide="user-circle" class="w-5 h-5"></i>
+        <span>Profile</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal: Create New Week -->
+  <div id="modal-new-week" class="no-print hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-gray-900">Create New Week</h3>
+        <button id="btn-close-new-week" class="text-gray-400 hover:text-gray-700 p-1">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="form-new-week" class="p-4 space-y-3">
+        <div>
+          <label for="nw-month" class="block text-xs font-semibold text-gray-700 mb-1">Month Label (as shown on PDF)</label>
+          <input id="nw-month" type="text" required placeholder="e.g. JANUARY -2027" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-red-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="nw-start" class="block text-xs font-semibold text-gray-700 mb-1">Week Start Date</label>
+            <input id="nw-start" type="date" required class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+          </div>
+          <div>
+            <label for="nw-end" class="block text-xs font-semibold text-gray-700 mb-1">Week End Date</label>
+            <input id="nw-end" type="date" required class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btn-cancel-new-week" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 text-white hover:bg-red-700">Create Week</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Action (replaces native confirm()) -->
+  <div id="modal-confirm" class="no-print hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4">
+      <h3 id="confirm-title" class="text-sm font-bold text-gray-900">Confirm</h3>
+      <p id="confirm-message" class="text-xs text-gray-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-confirm-cancel" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700">Cancel</button>
+        <button id="btn-confirm-ok" class="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 text-white hover:bg-red-700">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <script>
+    const STORAGE_KEY = 'g4s_timesheet_app_v1';
+    const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+    function uid() {
+      return 'id_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
+    }
+
+    function getDefaultState() {
+      return {
+        employeeName: 'NIVED RADHAKRISHNAN',
+        profile: {
+          empId: '',
+          role: '',
+          company: 'G4S',
+          location: 'Muscat, Oman',
+          phone: '',
+          email: '',
+          photo: ''
+        },
+        activeWeekId: 'wk_2026_12_06',
+        previewMode: 'all', // 'single' | 'all'
+        presets: [
+          { id: 'pr_1', jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' },
+          { id: 'pr_2', jobNo: '26121521', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' },
+          { id: 'pr_3', jobNo: '26091380', location: 'EQUINIX, BARKA', activity: 'CCTV CAMERA REMOVING' },
+          { id: 'pr_4', jobNo: '26093417', location: 'ISS, QURM', activity: 'FIRE SUPPRESSION SYSTEM' },
+          { id: 'pr_5', jobNo: '25113492', location: 'GBM, BANK MUSCAT', activity: 'FIRE ALARM SYSTEM' }
+        ],
+        weeks: [
+          {
+            id: 'wk_2026_11_28',
+            monthLabel: 'NOVEMBER & DECEMBER -2026',
+            startDate: '2026-11-28',
+            endDate: '2026-12-03',
+            regular: [
+              { id: 'r1', date: '2026-11-28', hours: 9, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] },
+              { id: 'r2', date: '2026-11-29', hours: 12, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] },
+              { id: 'r3', date: '2026-11-30', hours: 9, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] },
+              { id: 'r4', date: '2026-12-01', hours: 9, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] },
+              { id: 'r5', date: '2026-12-02', hours: 9, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] },
+              { id: 'r6', date: '2026-12-03', hours: 9, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] }
+            ],
+            overtime: [
+              { id: 'o1', date: '2026-11-28', hours: 9, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] },
+              { id: 'o2', date: '2026-11-29', hours: 3, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] }
+            ]
+          },
+          {
+            id: 'wk_2026_12_06',
+            monthLabel: 'DECEMBER -2026',
+            startDate: '2026-12-06',
+            endDate: '2026-12-12',
+            regular: [
+              { id: 'r7', date: '2026-12-06', hours: 9, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] },
+              { id: 'r8', date: '2026-12-07', hours: 9, remarks: '', items: [
+                { jobNo: '26121521', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' },
+                { jobNo: '26091380', location: 'EQUINIX, BARKA', activity: 'CCTV CAMERA REMOVING' }
+              ]},
+              { id: 'r9', date: '2026-12-08', hours: 9, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' }] },
+              { id: 'r10', date: '2026-12-09', hours: 9, remarks: 'Muscat to Salalah Travel (Sat)', items: [{ jobNo: '--------', location: '------------', activity: 'COMP OFF' }] },
+              { id: 'r11', date: '2026-12-10', hours: 13, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] },
+              { id: 'r12', date: '2026-12-11', hours: 0, remarks: '', items: [{ jobNo: '--------', location: '------------', activity: 'FRIDAY' }] },
+              { id: 'r13', date: '2026-12-12', hours: 9, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST' }] }
+            ],
+            overtime: [
+              { id: 'o3', date: '2026-12-10', hours: 4, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] },
+              { id: 'o4', date: '2026-12-12', hours: 9, remarks: '', items: [{ jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' }] }
+            ]
+          },
+          {
+            id: 'wk_2026_12_13',
+            monthLabel: 'DECEMBER -2026',
+            startDate: '2026-12-13',
+            endDate: '2026-12-17',
+            regular: [
+              { id: 'r14', date: '2026-12-13', hours: 9, remarks: '', items: [{ jobNo: '--------', location: '-------------', activity: 'COMP OFF' }] },
+              { id: 'r15', date: '2026-12-14', hours: 9, remarks: '', items: [{ jobNo: '26121521', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' }] },
+              { id: 'r16', date: '2026-12-15', hours: 9, remarks: '', items: [{ jobNo: '26093417', location: 'ISS, QURM', activity: 'FIRE SUPPRESSION SYSTEM' }] },
+              { id: 'r17', date: '2026-12-16', hours: 9, remarks: '', items: [{ jobNo: '26121521', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' }] },
+              { id: 'r18', date: '2026-12-17', hours: 9, remarks: '', items: [{ jobNo: '26121521', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' }] }
+            ],
+            overtime: []
+          },
+          {
+            id: 'wk_2026_12_20',
+            monthLabel: 'DECEMBER -2026',
+            startDate: '2026-12-20',
+            endDate: '2026-12-24',
+            regular: [
+              { id: 'r19', date: '2026-12-20', hours: 9, remarks: '', items: [{ jobNo: '26121521', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' }] },
+              { id: 'r20', date: '2026-12-21', hours: 9, remarks: '', items: [{ jobNo: '26121521', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' }] },
+              { id: 'r21', date: '2026-12-22', hours: 9, remarks: '', items: [
+                { jobNo: '25113492', location: 'GBM, BANK MUSCAT', activity: 'FIRE ALARM SYSTEM' },
+                { jobNo: '26121521', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' }
+              ]},
+              { id: 'r22', date: '2026-12-23', hours: 9, remarks: '', items: [
+                { jobNo: '25113492', location: 'GBM, BANK MUSCAT', activity: 'FIRE ALARM SYSTEM' },
+                { jobNo: '26121521', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' }
+              ]},
+              { id: 'r23', date: '2026-12-24', hours: 9, remarks: '', items: [
+                { jobNo: '25113492', location: 'GBM, BANK MUSCAT', activity: 'FIRE ALARM SYSTEM' },
+                { jobNo: '26121521', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' }
+              ]}
+            ],
+            overtime: []
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.weeks)) {
+            if (!parsed.profile) {
+              parsed.profile = { empId: '', role: '', company: 'G4S', location: 'Muscat, Oman', phone: '', email: '', photo: '' };
+            }
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('localStorage unavailable', e);
+      }
+      return getDefaultState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save state', e);
+      }
+    }
+
+    let state = loadState();
+    let currentTab = 'entry';
+    let entryType = 'regular'; // 'regular' | 'overtime'
+    let editingEntry = null; // { weekId, type, entryId } | null
+    let formJobLines = [{ jobNo: '', location: '', activity: '' }];
+    let confirmCallback = null;
+
+    // Helpers
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function parseLocalDate(iso) {
+      if (!iso) return null;
+      const parts = iso.split('-').map(Number);
+      if (parts.length !== 3) return null;
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function formatShortDate(iso) {
+      const d = parseLocalDate(iso);
+      if (!d || isNaN(d)) return iso;
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yy = String(d.getFullYear()).slice(-2);
+      return `${dd}/${mm}/${yy}`;
+    }
+
+    function formatFullDate(iso) {
+      const d = parseLocalDate(iso);
+      if (!d || isNaN(d)) return iso;
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      return `${dd}-${mm}-${yyyy}`;
+    }
+
+    function getDayIndex(iso) {
+      const d = parseLocalDate(iso);
+      if (!d || isNaN(d)) return -1;
+      return d.getDay(); // 0=SUN ... 6=SAT
+    }
+
+    function formatHours(val) {
+      const n = Number(val);
+      if (!n || isNaN(n)) return '';
+      return Number.isInteger(n) ? String(n) : String(n);
+    }
+
+    function getActiveWeek() {
+      let wk = state.weeks.find(w => w.id === state.activeWeekId);
+      if (!wk && state.weeks.length > 0) {
+        wk = state.weeks[0];
+        state.activeWeekId = wk.id;
+      }
+      return wk || null;
+    }
+
+    function calcWeekTotals(week) {
+      const regDays = [0, 0, 0, 0, 0, 0, 0];
+      const otDays = [0, 0, 0, 0, 0, 0, 0];
+      let regSum = 0;
+      let otSum = 0;
+
+      if (week) {
+        (week.regular || []).forEach(e => {
+          const h = Number(e.hours) || 0;
+          const di = getDayIndex(e.date);
+          if (di >= 0) regDays[di] += h;
+          regSum += h;
+        });
+        (week.overtime || []).forEach(e => {
+          const h = Number(e.hours) || 0;
+          const di = getDayIndex(e.date);
+          if (di >= 0) otDays[di] += h;
+          otSum += h;
+        });
+      }
+      return { regDays, otDays, regSum, otSum };
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden', 'toast-enter');
+      void el.offsetWidth;
+      el.classList.add('toast-enter');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function askConfirm(title, message, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onOk;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function getInitials(name) {
+      const parts = String(name || 'N R').trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function renderAvatarEl(el) {
+      if (!el) return;
+      const photo = state.profile?.photo;
+      if (photo) {
+        el.innerHTML = `<img src="${photo}" alt="Profile Photo" class="w-full h-full object-cover" />`;
+      } else {
+        el.textContent = getInitials(state.employeeName);
+      }
+    }
+
+    // UI Renderers
+    function renderHeaderAndStats() {
+      const p = state.profile || {};
+      const comp = (p.company || 'G4S').trim();
+      document.getElementById('header-emp-name').textContent = `${comp} · ${state.employeeName || 'EMPLOYEE NAME'}`;
+
+      const heroSection = document.getElementById('profile-hero');
+      if (heroSection) {
+        heroSection.classList.toggle('hidden', currentTab === 'preview' || currentTab === 'settings');
+        renderAvatarEl(document.getElementById('hero-avatar'));
+        document.getElementById('hero-company-badge').textContent = comp;
+        document.getElementById('hero-emp-name').textContent = state.employeeName || 'EMPLOYEE NAME';
+        const metaParts = [p.role, p.empId ? `ID: ${p.empId}` : '', p.location].filter(Boolean);
+        document.getElementById('hero-emp-meta').textContent = metaParts.length
+          ? metaParts.join(' · ')
+          : 'Tap Edit Profile to add Employee ID & Designation';
+      }
+      const wk = getActiveWeek();
+      const t = calcWeekTotals(wk);
+
+      document.getElementById('stat-reg-hrs').innerHTML = `${formatHours(t.regSum) || '0'} <span class="text-xs font-medium text-gray-500">reg</span>`;
+      document.getElementById('stat-ot-hrs').innerHTML = `${formatHours(t.otSum) || '0'} <span class="text-xs font-medium text-gray-500">hrs</span>`;
+      document.getElementById('stat-week-label').textContent = wk ? `${formatShortDate(wk.startDate)} – ${formatShortDate(wk.endDate)}` : 'No week';
+
+      let totalReg = 0;
+      let totalOt = 0;
+      state.weeks.forEach(w => {
+        const wt = calcWeekTotals(w);
+        totalReg += wt.regSum;
+        totalOt += wt.otSum;
+      });
+      document.getElementById('stat-month-total').innerHTML = `${formatHours(totalReg + totalOt) || '0'} <span class="text-xs font-medium text-gray-500">hrs</span>`;
+      document.getElementById('stat-month-ot').textContent = `Reg: ${formatHours(totalReg) || '0'} | OT: ${formatHours(totalOt) || '0'}`;
+
+      const strip = document.getElementById('summary-strip');
+      if (currentTab === 'preview' || currentTab === 'settings') {
+        strip.classList.add('hidden');
+      } else {
+        strip.classList.remove('hidden');
+      }
+    }
+
+    function renderTabs() {
+      ['entry', 'weeks', 'preview', 'settings'].forEach(t => {
+        const sec = document.getElementById(`view-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== currentTab);
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === currentTab;
+        btn.className = `tab-btn px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5 ${
+          active ? 'bg-red-600 text-white shadow-sm' : 'text-gray-300 hover:text-white hover:bg-gray-700'
+        }`;
+      });
+
+      document.querySelectorAll('.mob-tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === currentTab;
+        btn.className = `mob-tab-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+          active ? 'text-red-600' : 'text-gray-500'
+        }`;
+      });
+
+      renderHeaderAndStats();
+      if (currentTab === 'preview') renderPdfPreview();
+      if (currentTab === 'weeks') renderWeeksList();
+      if (currentTab === 'settings') renderSettings();
+      if (currentTab === 'entry') {
+        renderWeekSelects();
+        renderPresetChips();
+        renderJobLines();
+        renderActiveWeekEntries();
+      }
+      lucide.createIcons();
+    }
+
+    function renderTypeToggle() {
+      const regBtn = document.getElementById('type-regular');
+      const otBtn = document.getElementById('type-overtime');
+      const specialRow = document.getElementById('special-day-row');
+
+      if (entryType === 'regular') {
+        regBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-gray-900 bg-gray-900 text-white text-xs font-bold transition flex items-center justify-center gap-1.5';
+        otBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-gray-200 bg-white text-gray-600 text-xs font-bold transition flex items-center justify-center gap-1.5 hover:border-gray-300';
+        specialRow.classList.remove('hidden');
+      } else {
+        otBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-red-600 bg-red-600 text-white text-xs font-bold transition flex items-center justify-center gap-1.5';
+        regBtn.className = 'py-2.5 px-3 rounded-xl border-2 border-gray-200 bg-white text-gray-600 text-xs font-bold transition flex items-center justify-center gap-1.5 hover:border-gray-300';
+        specialRow.classList.add('hidden');
+      }
+    }
+
+    function renderWeekSelects() {
+      const selEntry = document.getElementById('input-week');
+      const selPrev = document.getElementById('preview-week-select');
+      const optionsHtml = state.weeks.map(w =>
+        `<option value="${w.id}" ${w.id === state.activeWeekId ? 'selected' : ''}>${formatShortDate(w.startDate)} – ${formatShortDate(w.endDate)} (${escapeHtml(w.monthLabel)})</option>`
+      ).join('');
+
+      selEntry.innerHTML = optionsHtml || '<option value="">Create a week first</option>';
+      selPrev.innerHTML = optionsHtml || '<option value="">No weeks</option>';
+    }
+
+    function renderPresetChips() {
+      const container = document.getElementById('preset-chips');
+      if (!state.presets.length) {
+        container.innerHTML = '<span class="text-[11px] text-gray-400">No presets saved yet. Add them in Presets tab.</span>';
+        return;
+      }
+      container.innerHTML = state.presets.map(p => `
+        <button type="button" data-preset-id="${p.id}" class="preset-chip text-[11px] font-medium bg-gray-100 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-800 border border-gray-200 text-gray-700 px-2.5 py-1 rounded-lg transition text-left">
+          <span class="font-bold">${escapeHtml(p.jobNo)}</span> · ${escapeHtml(p.activity)}
+        </button>
+      `).join('');
+
+      container.querySelectorAll('.preset-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pr = state.presets.find(x => x.id === btn.dataset.presetId);
+          if (!pr) return;
+          // Fill last empty line, or overwrite first if single line
+          const emptyIdx = formJobLines.findIndex(l => !l.jobNo && !l.location && !l.activity);
+          if (emptyIdx >= 0) {
+            formJobLines[emptyIdx] = { jobNo: pr.jobNo, location: pr.location, activity: pr.activity };
+          } else {
+            formJobLines.push({ jobNo: pr.jobNo, location: pr.location, activity: pr.activity });
+          }
+          renderJobLines();
+          showToast(`Added ${pr.jobNo}`);
+        });
+      });
+    }
+
+    function renderJobLines() {
+      const container = document.getElementById('job-lines-container');
+      container.innerHTML = formJobLines.map((line, idx) => `
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-2.5 space-y-2 relative">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wide">${formJobLines.length > 1 ? `Job Line #${idx + 1}` : 'Job Details'}</span>
+            ${formJobLines.length > 1 ? `<button type="button" data-rm-line="${idx}" class="text-[11px] font-semibold text-red-600 hover:underline">Remove</button>` : ''}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="text" data-line-idx="${idx}" data-field="jobNo" value="${escapeHtml(line.jobNo)}" placeholder="${entryType === 'overtime' ? 'Project Number' : 'Job No.'}" class="job-line-input w-full rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-xs font-semibold uppercase focus:outline-none focus:ring-2 focus:ring-red-500" />
+            <input type="text" data-line-idx="${idx}" data-field="location" value="${escapeHtml(line.location)}" placeholder="${entryType === 'overtime' ? 'Client / Location' : 'Location'}" class="job-line-input w-full rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-xs uppercase focus:outline-none focus:ring-2 focus:ring-red-500" />
+            <input type="text" data-line-idx="${idx}" data-field="activity" value="${escapeHtml(line.activity)}" placeholder="Activity" class="job-line-input w-full rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-xs uppercase focus:outline-none focus:ring-2 focus:ring-red-500" />
+          </div>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('.job-line-input').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const i = Number(inp.dataset.lineIdx);
+          const f = inp.dataset.field;
+          formJobLines[i][f] = inp.value;
+        });
+      });
+
+      container.querySelectorAll('[data-rm-line]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.rmLine);
+          formJobLines.splice(i, 1);
+          renderJobLines();
+        });
+      });
+    }
+
+    function renderActiveWeekEntries() {
+      const wk = getActiveWeek();
+      const listEl = document.getElementById('active-week-entries-list');
+      const countEl = document.getElementById('active-week-entry-count');
+
+      if (!wk) {
+        countEl.textContent = '0 entries';
+        listEl.innerHTML = '<div class="p-6 text-center text-xs text-gray-500">No week selected. Create a new week in the Weeks tab.</div>';
+        return;
+      }
+
+      const combined = [
+        ...(wk.regular || []).map(e => ({ ...e, _type: 'regular' })),
+        ...(wk.overtime || []).map(e => ({ ...e, _type: 'overtime' }))
+      ].sort((a, b) => a.date.localeCompare(b.date) || (a._type === 'regular' ? -1 : 1));
+
+      countEl.textContent = `${combined.length} ${combined.length === 1 ? 'entry' : 'entries'}`;
+
+      if (!combined.length) {
+        listEl.innerHTML = '<div class="p-6 text-center text-xs text-gray-500">No entries yet for this week. Add your first daily entry above!</div>';
+        return;
+      }
+
+      listEl.innerHTML = combined.map(e => {
+        const dayName = DAYS[getDayIndex(e.date)] || '';
+        const isOt = e._type === 'overtime';
+        const jobsText = e.items.map(it => `<div class="text-[11px] leading-snug"><span class="font-bold text-blue-800">${escapeHtml(it.jobNo)}</span> · ${escapeHtml(it.location)} — <span class="text-gray-700">${escapeHtml(it.activity)}</span></div>`).join('');
+
+        return `
+          <div class="p-3.5 flex items-start justify-between gap-3 hover:bg-gray-50 transition">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-bold text-gray-900">${formatShortDate(e.date)} (${dayName})</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isOt ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}">${isOt ? 'OVERTIME' : 'REGULAR'}</span>
+                <span class="text-[11px] font-extrabold ${isOt ? 'text-red-600' : 'text-blue-700'}">${formatHours(e.hours) || '0'} hrs</span>
+              </div>
+              <div class="space-y-0.5">${jobsText}</div>
+              ${e.remarks ? `<div class="text-[11px] italic text-gray-500">Note: ${escapeHtml(e.remarks)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-edit-id="${e.id}" data-edit-type="${e._type}" class="p-2 rounded-lg text-gray-500 hover:text-blue-700 hover:bg-blue-50" title="Edit">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button data-del-id="${e.id}" data-del-type="${e._type}" class="p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50" title="Delete">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-edit-id]').forEach(btn => {
+        btn.addEventListener('click', () => startEditEntry(wk.id, btn.dataset.editType, btn.dataset.editId));
+      });
+      listEl.querySelectorAll('[data-del-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const type = btn.dataset.delType;
+          const id = btn.dataset.delId;
+          askConfirm('Delete Entry', 'Remove this entry from the timesheet?', () => {
+            wk[type] = wk[type].filter(x => x.id !== id);
+            saveState();
+            renderHeaderAndStats();
+            renderActiveWeekEntries();
+            showToast('Entry deleted');
+          });
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    function startEditEntry(weekId, type, entryId) {
+      const wk = state.weeks.find(w => w.id === weekId);
+      if (!wk) return;
+      const entry = wk[type].find(e => e.id === entryId);
+      if (!entry) return;
+
+      editingEntry = { weekId, type, entryId };
+      entryType = type;
+      state.activeWeekId = weekId;
+
+      document.getElementById('entry-form-title').textContent = 'Edit Timesheet Entry';
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+      document.getElementById('btn-save-entry').innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> Update Entry';
+      document.getElementById('input-date').value = entry.date;
+      document.getElementById('input-hours').value = entry.hours;
+      document.getElementById('input-week').value = weekId;
+      document.getElementById('input-remarks').value = entry.remarks || '';
+      formJobLines = entry.items.map(it => ({ ...it }));
+
+      renderTypeToggle();
+      renderJobLines();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      lucide.createIcons();
+    }
+
+    function resetEntryForm() {
+      editingEntry = null;
+      document.getElementById('entry-form-title').textContent = 'Add Daily Timesheet Entry';
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+      document.getElementById('btn-save-entry').innerHTML = '<i data-lucide="save" class="w-4 h-4"></i> Save Entry';
+      document.getElementById('input-remarks').value = '';
+      formJobLines = [{ jobNo: '', location: '', activity: '' }];
+      renderJobLines();
+      lucide.createIcons();
+    }
+
+    function renderWeeksList() {
+      const container = document.getElementById('weeks-list');
+      if (!state.weeks.length) {
+        container.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-8 text-center text-sm text-gray-500 border border-gray-200">No weeks yet. Tap <b>New Week</b> to create one.</div>';
+        return;
+      }
+
+      container.innerHTML = state.weeks.map(w => {
+        const t = calcWeekTotals(w);
+        const isActive = w.id === state.activeWeekId;
+        return `
+          <div class="bg-white rounded-2xl border-2 transition shadow-sm overflow-hidden ${isActive ? 'border-red-600' : 'border-gray-200'}">
+            <div class="p-4 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-gray-500">${escapeHtml(w.monthLabel)}</div>
+                  <div class="text-sm font-extrabold text-gray-900 mt-0.5">${formatFullDate(w.startDate)} to ${formatFullDate(w.endDate)}</div>
+                </div>
+                ${isActive ? '<span class="text-[10px] font-bold bg-red-100 text-red-700 px-2 py-0.5 rounded-full">ACTIVE</span>' : ''}
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center bg-gray-50 rounded-xl p-2">
+                <div>
+                  <div class="text-[10px] text-gray-500 font-semibold">Regular</div>
+                  <div class="text-sm font-extrabold text-gray-900">${formatHours(t.regSum) || '0'}h</div>
+                </div>
+                <div>
+                  <div class="text-[10px] text-gray-500 font-semibold">Overtime</div>
+                  <div class="text-sm font-extrabold text-red-600">${formatHours(t.otSum) || '0'}h</div>
+                </div>
+                <div>
+                  <div class="text-[10px] text-gray-500 font-semibold">Entries</div>
+                  <div class="text-sm font-extrabold text-blue-700">${(w.regular?.length || 0) + (w.overtime?.length || 0)}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <button data-select-week="${w.id}" class="flex-1 bg-gray-900 hover:bg-black text-white text-xs font-semibold py-2 rounded-lg">Open / Edit</button>
+                <button data-pdf-week="${w.id}" class="flex-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold py-2 rounded-lg">View PDF</button>
+                <button data-del-week="${w.id}" class="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50" title="Delete Week">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-select-week]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeWeekId = btn.dataset.selectWeek;
+          saveState();
+          currentTab = 'entry';
+          renderTabs();
+        });
+      });
+
+      container.querySelectorAll('[data-pdf-week]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeWeekId = btn.dataset.pdfWeek;
+          state.previewMode = 'single';
+          saveState();
+          currentTab = 'preview';
+          renderTabs();
+        });
+      });
+
+      container.querySelectorAll('[data-del-week]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delWeek;
+          askConfirm('Delete Week', 'Delete this entire week and all its entries?', () => {
+            state.weeks = state.weeks.filter(w => w.id !== id);
+            if (state.activeWeekId === id) {
+              state.activeWeekId = state.weeks[0]?.id || '';
+            }
+            saveState();
+            renderWeeksList();
+            renderHeaderAndStats();
+            showToast('Week deleted');
+          });
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    function buildSheetHtml(week) {
+      const totals = calcWeekTotals(week);
+      const regEntries = [...(week.regular || [])].sort((a, b) => a.date.localeCompare(b.date));
+      const otEntries = [...(week.overtime || [])].sort((a, b) => a.date.localeCompare(b.date));
+
+      const REG_MIN_ROWS = 11;
+      const OT_MIN_ROWS = 6;
+
+      function renderRows(entries, minRows) {
+        let html = '';
+        entries.forEach(e => {
+          const di = getDayIndex(e.date);
+          const jobs = e.items.map(i => escapeHtml(i.jobNo)).join('<br>');
+          const locs = e.items.map(i => escapeHtml(i.location)).join('<br>');
+          const acts = e.items.map(i => escapeHtml(i.activity)).join('<br>');
+          const dayCells = DAYS.map((_, i) =>
+            `<td class="hrs-cell">${i === di ? formatHours(e.hours) : ''}</td>`
+          ).join('');
+
+          html += `
+            <tr class="data-row">
+              <td style="text-align:center;font-weight:700;color:#103c8c;">${formatShortDate(e.date)}</td>
+              <td class="job-blue" style="text-align:center;">${jobs}</td>
+              <td class="job-blue" style="text-align:center;">${locs}</td>
+              <td class="job-blue" style="text-align:center;">${acts}</td>
+              ${dayCells}
+              <td style="text-align:center;font-size:10px;font-weight:700;">${escapeHtml(e.remarks || '')}</td>
+            </tr>
+          `;
+        });
+
+        const padCount = Math.max(0, minRows - entries.length);
+        for (let i = 0; i < padCount; i++) {
+          html += `
+            <tr class="empty-row">
+              <td></td><td></td><td></td><td></td>
+              <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+              <td></td>
+            </tr>
+          `;
+        }
+        return html;
+      }
+
+      const regDayTotalsHtml = totals.regDays.map(h => `<td>${formatHours(h)}</td>`).join('');
+      const otDayTotalsHtml = totals.otDays.map(h => `<td>${formatHours(h)}</td>`).join('');
+
+      return `
+        <div class="report-sheet">
+          <div class="report-sheet-inner">
+            <!-- Top Logo -->
+            <div style="display:flex;justify-content:flex-end;margin-bottom:2px;">
+              <svg width="88" height="40" viewBox="0 0 120 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="G4S">
+                <text x="2" y="42" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="44" fill="#111111">G</text>
+                <text x="41" y="46" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="50" fill="#E1251B">4</text>
+                <text x="76" y="42" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="44" fill="#111111">S</text>
+              </svg>
+            </div>
+
+            <!-- Title -->
+            <h2 style="text-align:center;font-size:17px;font-weight:700;letter-spacing:0.03em;margin:0 0 6px 0;">WEEKLY TIME REPORT</h2>
+
+            <!-- Meta Row -->
+            <div class="report-meta">
+              <div>NAME: <span class="meta-val" style="min-width:190px;">${escapeHtml(state.employeeName)}</span></div>
+              <div>MONTH: <span class="meta-val" style="min-width:155px;">${escapeHtml(week.monthLabel)}</span></div>
+              <div>WEEK OF: <span class="meta-val" style="min-width:155px;">${formatFullDate(week.startDate)} to ${formatFullDate(week.endDate)}</span></div>
+            </div>
+
+            <!-- Regular Hours Table -->
+            <table class="report-table" style="margin-bottom:14px;">
+              <colgroup>
+                <col style="width:7%;">
+                <col style="width:8.5%;">
+                <col style="width:19.5%;">
+                <col style="width:24%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:18.6%;">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th colspan="4">REGULAR HOURS</th>
+                  <th colspan="7">NUMBER OF REGULAR HOURS WORKED</th>
+                  <th rowspan="2">REMARKS</th>
+                </tr>
+                <tr>
+                  <th>DATE</th>
+                  <th>JOB NO.</th>
+                  <th>LOCATION</th>
+                  <th>ACTIVITY</th>
+                  <th>SUN</th>
+                  <th>MON</th>
+                  <th>TUE</th>
+                  <th>WED</th>
+                  <th>THU</th>
+                  <th>FRI</th>
+                  <th>SAT</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${renderRows(regEntries, REG_MIN_ROWS)}
+                <tr class="total-row">
+                  <td colspan="4" style="text-align:center;">TOTAL REGULAR HOURS (${formatHours(totals.regSum) || '0'})</td>
+                  ${regDayTotalsHtml}
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- Overtime Hours Table -->
+            <table class="report-table">
+              <colgroup>
+                <col style="width:7%;">
+                <col style="width:8.5%;">
+                <col style="width:19.5%;">
+                <col style="width:24%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:3.2%;">
+                <col style="width:18.6%;">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th colspan="4">OVERTIME HOURS</th>
+                  <th colspan="7">NUMBER OF OVERTIME HOURS WORKED</th>
+                  <th rowspan="2">REMARKS</th>
+                </tr>
+                <tr>
+                  <th>DATE</th>
+                  <th>PROJECT NUMBER</th>
+                  <th>CLIENT/LOCATION</th>
+                  <th>ACTIVITY</th>
+                  <th>SUN</th>
+                  <th>MON</th>
+                  <th>TUE</th>
+                  <th>WED</th>
+                  <th>THU</th>
+                  <th>FRI</th>
+                  <th>SAT</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${renderRows(otEntries, OT_MIN_ROWS)}
+                <tr class="total-row">
+                  <td colspan="4" style="text-align:center;">TOTAL OVERTIME HOURS ( ${formatHours(totals.otSum) || '0'} )</td>
+                  ${otDayTotalsHtml}
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- Signature Footer -->
+            <div class="report-footer">
+              <div>Emp. Signature<span class="sig-dots"></span></div>
+              <div>Checked By<span class="sig-dots"></span></div>
+              <div>Approved By<span class="sig-dots"></span></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPdfPreview() {
+      renderWeekSelects();
+      const btnSingle = document.getElementById('btn-mode-single');
+      const btnAll = document.getElementById('btn-mode-all');
+      const selPrev = document.getElementById('preview-week-select');
+
+      if (state.previewMode === 'single') {
+        btnSingle.className = 'px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-900 bg-gray-900 text-white transition';
+        btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 bg-white text-gray-700 transition';
+        selPrev.classList.remove('hidden');
+      } else {
+        btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-900 bg-gray-900 text-white transition';
+        btnSingle.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 bg-white text-gray-700 transition';
+        selPrev.classList.add('hidden');
+      }
+
+      const container = document.getElementById('pdf-sheets-container');
+      if (!state.weeks.length) {
+        container.innerHTML = '<div class="bg-white rounded-2xl p-8 text-center text-sm text-gray-500">No weeks to preview yet.</div>';
+        return;
+      }
+
+      const weeksToRender = state.previewMode === 'all'
+        ? state.weeks
+        : [getActiveWeek()].filter(Boolean);
+
+      container.innerHTML = weeksToRender.map(buildSheetHtml).join('');
+    }
+
+    function renderSettings() {
+      const p = state.profile || {};
+      document.getElementById('setting-emp-name').value = state.employeeName || '';
+      document.getElementById('setting-emp-id').value = p.empId || '';
+      document.getElementById('setting-emp-role').value = p.role || '';
+      document.getElementById('setting-emp-company').value = p.company || 'G4S';
+      document.getElementById('setting-emp-location').value = p.location || '';
+      document.getElementById('setting-emp-phone').value = p.phone || '';
+      document.getElementById('setting-emp-email').value = p.email || '';
+
+      renderAvatarEl(document.getElementById('profile-avatar-preview'));
+      document.getElementById('profile-card-name').textContent = state.employeeName || 'EMPLOYEE NAME';
+      const subParts = [p.company || 'G4S', p.role, p.empId ? `ID: ${p.empId}` : ''].filter(Boolean);
+      document.getElementById('profile-card-sub').textContent = subParts.join(' · ') || 'Employee Profile';
+      document.getElementById('btn-remove-photo').classList.toggle('hidden', !p.photo);
+      const list = document.getElementById('presets-list');
+      if (!state.presets.length) {
+        list.innerHTML = '<div class="p-4 text-center text-xs text-gray-500">No presets yet.</div>';
+        return;
+      }
+      list.innerHTML = state.presets.map(p => `
+        <div class="px-4 py-2.5 flex items-center justify-between gap-2">
+          <div class="text-xs min-w-0">
+            <span class="font-bold text-blue-800">${escapeHtml(p.jobNo)}</span> ·
+            <span class="font-semibold text-gray-800">${escapeHtml(p.location)}</span> —
+            <span class="text-gray-600">${escapeHtml(p.activity)}</span>
+          </div>
+          <button data-del-preset="${p.id}" class="text-gray-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-del-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.presets = state.presets.filter(p => p.id !== btn.dataset.delPreset);
+          saveState();
+          renderSettings();
+          showToast('Preset removed');
+        });
+      });
+      lucide.createIcons();
+    }
+
+    // Event Bindings
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentTab = btn.dataset.tab;
+        renderTabs();
+      });
+    });
+
+    document.getElementById('btn-quick-pdf').addEventListener('click', () => {
+      currentTab = 'preview';
+      renderTabs();
+      setTimeout(() => window.print(), 180);
+    });
+
+    document.getElementById('btn-print-report').addEventListener('click', () => window.print());
+
+    document.getElementById('btn-mode-single').addEventListener('click', () => {
+      state.previewMode = 'single';
+      saveState();
+      renderPdfPreview();
+    });
+    document.getElementById('btn-mode-all').addEventListener('click', () => {
+      state.previewMode = 'all';
+      saveState();
+      renderPdfPreview();
+    });
+    document.getElementById('preview-week-select').addEventListener('change', (e) => {
+      state.activeWeekId = e.target.value;
+      saveState();
+      renderPdfPreview();
+      renderHeaderAndStats();
+    });
+
+    document.getElementById('input-week').addEventListener('change', (e) => {
+      state.activeWeekId = e.target.value;
+      saveState();
+      renderHeaderAndStats();
+      renderActiveWeekEntries();
+    });
+
+    document.getElementById('type-regular').addEventListener('click', () => {
+      entryType = 'regular';
+      renderTypeToggle();
+      renderJobLines();
+    });
+    document.getElementById('type-overtime').addEventListener('click', () => {
+      entryType = 'overtime';
+      renderTypeToggle();
+      renderJobLines();
+    });
+
+    document.getElementById('btn-add-job-line').addEventListener('click', () => {
+      formJobLines.push({ jobNo: '', location: '', activity: '' });
+      renderJobLines();
+    });
+
+    document.getElementById('chip-comp-off').addEventListener('click', () => {
+      document.getElementById('input-hours').value = 9;
+      formJobLines = [{ jobNo: '--------', location: '------------', activity: 'COMP OFF' }];
+      renderJobLines();
+      showToast('Filled COMP OFF (9 hrs)');
+    });
+
+    document.getElementById('chip-friday').addEventListener('click', () => {
+      document.getElementById('input-hours').value = 0;
+      formJobLines = [{ jobNo: '--------', location: '------------', activity: 'FRIDAY' }];
+      renderJobLines();
+      showToast('Filled FRIDAY Off');
+    });
+
+    document.getElementById('chip-copy-prev').addEventListener('click', () => {
+      const wk = getActiveWeek();
+      if (!wk) return;
+      const arr = wk[entryType] || [];
+      if (!arr.length) {
+        showToast('No previous entry in this week');
+        return;
+      }
+      const last = arr[arr.length - 1];
+      document.getElementById('input-hours').value = last.hours;
+      formJobLines = last.items.map(i => ({ ...i }));
+      renderJobLines();
+      showToast('Copied last entry');
+    });
+
+    document.getElementById('btn-cancel-edit').addEventListener('click', resetEntryForm);
+
+    document.getElementById('entry-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      let wk = getActiveWeek();
+      if (!wk) {
+        showToast('Please create a week first');
+        return;
+      }
+
+      const dateVal = document.getElementById('input-date').value;
+      const hoursVal = Number(document.getElementById('input-hours').value || 0);
+      const remarksVal = document.getElementById('input-remarks').value.trim();
+
+      const validItems = formJobLines
+        .map(l => ({
+          jobNo: (l.jobNo || '').trim().toUpperCase(),
+          location: (l.location || '').trim().toUpperCase(),
+          activity: (l.activity || '').trim().toUpperCase()
+        }))
+        .filter(l => l.jobNo || l.location || l.activity);
+
+      if (!dateVal) {
+        showToast('Select a date');
+        return;
+      }
+      if (!validItems.length) {
+        showToast('Enter at least one job/activity');
+        return;
+      }
+
+      if (editingEntry) {
+        // Remove old record
+        const oldWk = state.weeks.find(w => w.id === editingEntry.weekId);
+        if (oldWk) oldWk[editingEntry.type] = oldWk[editingEntry.type].filter(x => x.id !== editingEntry.entryId);
+      }
+
+      const targetWeekId = document.getElementById('input-week').value || wk.id;
+      const targetWk = state.weeks.find(w => w.id === targetWeekId) || wk;
+      if (!Array.isArray(targetWk[entryType])) targetWk[entryType] = [];
+
+      targetWk[entryType].push({
+        id: editingEntry ? editingEntry.entryId : uid(),
+        date: dateVal,
+        hours: hoursVal,
+        remarks: remarksVal,
+        items: validItems
+      });
+
+      state.activeWeekId = targetWk.id;
+      saveState();
+      showToast(editingEntry ? 'Entry updated!' : 'Entry saved!');
+      resetEntryForm();
+      renderHeaderAndStats();
+      renderActiveWeekEntries();
+    });
+
+    // New Week Modal
+    document.getElementById('btn-open-new-week').addEventListener('click', () => {
+      document.getElementById('modal-new-week').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-new-week').addEventListener('click', () => {
+      document.getElementById('modal-new-week').classList.add('hidden');
+    });
+    document.getElementById('btn-cancel-new-week').addEventListener('click', () => {
+      document.getElementById('modal-new-week').classList.add('hidden');
+    });
+    document.getElementById('form-new-week').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const monthLabel = document.getElementById('nw-month').value.trim().toUpperCase();
+      const startDate = document.getElementById('nw-start').value;
+      const endDate = document.getElementById('nw-end').value;
+      if (!monthLabel || !startDate || !endDate) return;
+
+      const newWk = {
+        id: uid(),
+        monthLabel,
+        startDate,
+        endDate,
+        regular: [],
+        overtime: []
+      };
+      state.weeks.push(newWk);
+      state.weeks.sort((a, b) => a.startDate.localeCompare(b.startDate));
+      state.activeWeekId = newWk.id;
+      saveState();
+      document.getElementById('modal-new-week').classList.add('hidden');
+      document.getElementById('form-new-week').reset();
+      renderWeeksList();
+      renderHeaderAndStats();
+      showToast('New week created!');
+    });
+
+    // Hero edit profile shortcut
+    document.getElementById('btn-hero-edit-profile').addEventListener('click', () => {
+      currentTab = 'settings';
+      renderTabs();
+    });
+
+    // Settings / Profile
+    document.getElementById('btn-save-profile').addEventListener('click', () => {
+      const nameVal = document.getElementById('setting-emp-name').value.trim().toUpperCase();
+      if (!nameVal) {
+        showToast('Enter your full name');
+        return;
+      }
+      state.employeeName = nameVal;
+      state.profile = {
+        ...state.profile,
+        empId: document.getElementById('setting-emp-id').value.trim(),
+        role: document.getElementById('setting-emp-role').value.trim(),
+        company: document.getElementById('setting-emp-company').value.trim() || 'G4S',
+        location: document.getElementById('setting-emp-location').value.trim(),
+        phone: document.getElementById('setting-emp-phone').value.trim(),
+        email: document.getElementById('setting-emp-email').value.trim()
+      };
+      saveState();
+      renderHeaderAndStats();
+      renderSettings();
+      showToast('Profile saved!');
+    });
+
+    document.getElementById('input-profile-photo').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('Choose an image under 2 MB');
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (!state.profile) state.profile = {};
+        state.profile.photo = reader.result;
+        saveState();
+        renderHeaderAndStats();
+        renderSettings();
+        showToast('Profile photo updated!');
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-remove-photo').addEventListener('click', () => {
+      if (state.profile) state.profile.photo = '';
+      saveState();
+      renderHeaderAndStats();
+      renderSettings();
+      showToast('Profile photo removed');
+    });
+
+    document.getElementById('preset-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const jobNo = document.getElementById('preset-job').value.trim().toUpperCase();
+      const location = document.getElementById('preset-loc').value.trim().toUpperCase();
+      const activity = document.getElementById('preset-act').value.trim().toUpperCase();
+      if (!jobNo || !location || !activity) return;
+      state.presets.push({ id: uid(), jobNo, location, activity });
+      saveState();
+      e.target.reset();
+      renderSettings();
+      showToast('Preset added!');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `G4S_Timesheet_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Backup downloaded');
+    });
+
+    document.getElementById('input-import-json').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (!imported || !Array.isArray(imported.weeks)) throw new Error('Invalid file');
+          state = imported;
+          saveState();
+          renderTabs();
+          showToast('Backup restored!');
+        } catch (err) {
+          showToast('Invalid backup JSON file');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-reset-demo').addEventListener('click', () => {
+      askConfirm('Load December 2026 Sample', 'Replace current data with your December 2026 timesheet sample?', () => {
+        state = getDefaultState();
+        saveState();
+        renderTabs();
+        showToast('December 2026 sample loaded');
+      });
+    });
+
+    document.getElementById('btn-clear-all').addEventListener('click', () => {
+      askConfirm('Clear All Data', 'This will remove all saved weeks and entries. Your presets will stay.', () => {
+        state.weeks = [];
+        state.activeWeekId = '';
+        saveState();
+        renderTabs();
+        showToast('All weeks cleared');
+      });
+    });
+
+    // Confirm Modal buttons
+    document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      confirmCallback = null;
+    });
+    document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      if (confirmCallback) {
+        const fn = confirmCallback;
+        confirmCallback = null;
+        fn();
+      }
+    });
+
+    // Initialize default date to today (or active week's end date)
+    document.getElementById('input-date').value = '2026-12-27';
+    renderTypeToggle();
+    renderTabs();
+  </script>
+</body>
+</html>
