@@ -225,12 +225,7 @@
     <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <div class="bg-white rounded-md px-2 py-1 flex items-center shrink-0">
-          <!-- Crisp G4S Inline SVG Logo -->
-          <svg width="46" height="22" viewBox="0 0 120 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="G4S">
-            <text x="2" y="42" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="44" fill="#111111">G</text>
-            <text x="41" y="46" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="50" fill="#E1251B">4</text>
-            <text x="76" y="42" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="44" fill="#111111">S</text>
-          </svg>
+          <img id="header-company-logo" src="" alt="G4S" class="h-6 w-auto object-contain block" />
         </div>
         <div class="min-w-0">
           <h1 class="text-sm sm:text-base font-extrabold leading-tight tracking-tight truncate">Nived's Timesheet</h1>
@@ -400,10 +395,18 @@
     <!-- TAB 2: WEEKS -->
     <section id="view-weeks" class="no-print hidden space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-base font-bold text-gray-900">Saved Weeks</h2>
-        <button id="btn-open-new-week" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm">
-          <i data-lucide="calendar-plus" class="w-4 h-4"></i> New Week
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-base font-bold text-gray-900">Monthly Weeks</h2>
+          <select id="weeks-month-filter" class="rounded-xl border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-red-500"></select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-open-gen-month" class="bg-gray-900 hover:bg-black text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="calendar-range" class="w-4 h-4"></i> Add Month
+          </button>
+          <button id="btn-open-new-week" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="calendar-plus" class="w-4 h-4"></i> New Week
+          </button>
+        </div>
       </div>
       <div id="weeks-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
     </section>
@@ -414,8 +417,10 @@
       <div class="no-print bg-white rounded-2xl shadow-sm border border-gray-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <button id="btn-mode-single" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition">Selected Week</button>
-          <button id="btn-mode-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition">All Weeks (Full PDF)</button>
+          <button id="btn-mode-month" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition">Selected Month</button>
+          <button id="btn-mode-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition">All Months</button>
           <select id="preview-week-select" class="rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium bg-white"></select>
+          <select id="preview-month-select" class="hidden rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium bg-white"></select>
         </div>
         <div class="flex items-center gap-2">
           <button id="btn-print-report" class="bg-red-600 hover:bg-red-700 active:scale-95 transition text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 shadow-sm">
@@ -490,6 +495,26 @@
               <i data-lucide="save" class="w-3.5 h-3.5"></i> Save Profile
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- Company Logo (PDF & Header) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="border border-gray-200 rounded-xl p-2 bg-white shrink-0">
+            <img id="settings-company-logo-preview" src="" alt="Company Logo" class="h-9 w-auto object-contain block" />
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-gray-900">Company Logo (PDF Report)</h2>
+            <p class="text-[11px] text-gray-500">Official G4S logo preloaded from your PDF.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="cursor-pointer bg-gray-900 hover:bg-black text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5">
+            <i data-lucide="image" class="w-3.5 h-3.5"></i> Change Logo
+            <input id="input-company-logo" type="file" accept="image/*" class="hidden" />
+          </label>
+          <button type="button" id="btn-reset-company-logo" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold px-3 py-2 rounded-xl">Reset G4S</button>
         </div>
       </div>
 
@@ -587,6 +612,45 @@
     </div>
   </div>
 
+  <!-- Modal: Generate All Weeks for Any Month -->
+  <div id="modal-gen-month" class="no-print hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-gray-900">Add Month (Weekly Sheets)</h3>
+        <button id="btn-close-gen-month" class="text-gray-400 hover:text-gray-700 p-1">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="form-gen-month" class="p-4 space-y-3">
+        <div>
+          <label for="gm-month" class="block text-xs font-semibold text-gray-700 mb-1">Select Month</label>
+          <select id="gm-month" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500">
+            <option value="0">January</option>
+            <option value="1">February</option>
+            <option value="2">March</option>
+            <option value="3">April</option>
+            <option value="4">May</option>
+            <option value="5">June</option>
+            <option value="6">July</option>
+            <option value="7">August</option>
+            <option value="8">September</option>
+            <option value="9">October</option>
+            <option value="10">November</option>
+            <option value="11">December</option>
+          </select>
+        </div>
+        <div>
+          <label for="gm-year" class="block text-xs font-semibold text-gray-700 mb-1">Year</label>
+          <input id="gm-year" type="number" min="2025" max="2040" value="2028" required class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btn-cancel-gen-month" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 text-white hover:bg-red-700">Generate Weeks</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: Confirm Action (replaces native confirm()) -->
   <div id="modal-confirm" class="no-print hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4">
@@ -605,6 +669,85 @@
   <script>
     const STORAGE_KEY = 'g4s_timesheet_app_v1';
     const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+    const DEFAULT_G4S_LOGO = 'data:image/png;base64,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';
+
+    function toIso(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function generateMonthWeeks(year, monthIdx) {
+      const label = `${MONTHS[monthIdx]} -${year}`;
+      const firstDay = new Date(year, monthIdx, 1);
+      const lastDay = new Date(year, monthIdx + 1, 0);
+      const out = [];
+      let cur = new Date(firstDay);
+      while (cur <= lastDay) {
+        const start = new Date(cur);
+        // End week on Saturday (day 6) or last day of the month
+        const daysToSat = 6 - start.getDay();
+        const end = new Date(start);
+        end.setDate(start.getDate() + daysToSat);
+        if (end > lastDay) end.setTime(lastDay.getTime());
+        const startIso = toIso(start);
+        const endIso = toIso(end);
+        out.push({
+          id: `wk_${startIso.replace(/-/g, '_')}`,
+          monthLabel: label,
+          startDate: startIso,
+          endDate: endIso,
+          regular: [],
+          overtime: []
+        });
+        cur = new Date(end);
+        cur.setDate(cur.getDate() + 1);
+      }
+      return out;
+    }
+
+    function ensureYearMonthsPresent(targetState, year) {
+      if (!Array.isArray(targetState.weeks)) targetState.weeks = [];
+      const existingIds = new Set(targetState.weeks.map(w => w.id));
+      let added = 0;
+      for (let m = 0; m < 12; m++) {
+        const wks = generateMonthWeeks(year, m);
+        wks.forEach(w => {
+          if (!existingIds.has(w.id)) {
+            // Avoid overlapping with existing custom week covering same start date
+            const overlaps = targetState.weeks.some(ew => w.startDate >= ew.startDate && w.startDate <= ew.endDate);
+            if (!overlaps) {
+              targetState.weeks.push(w);
+              existingIds.add(w.id);
+              added++;
+            }
+          }
+        });
+      }
+      if (added > 0) {
+        targetState.weeks.sort((a, b) => a.startDate.localeCompare(b.startDate));
+      }
+      return added;
+    }
+
+    function getCompanyLogo() {
+      return state.companyLogo || DEFAULT_G4S_LOGO;
+    }
+
+    function getUniqueMonths() {
+      const seen = new Set();
+      const list = [];
+      state.weeks.forEach(w => {
+        const lbl = w.monthLabel || 'OTHER';
+        if (!seen.has(lbl)) {
+          seen.add(lbl);
+          list.push(lbl);
+        }
+      });
+      return list;
+    }
 
     function uid() {
       return 'id_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
@@ -623,7 +766,7 @@
           photo: ''
         },
         activeWeekId: 'wk_2026_12_06',
-        previewMode: 'all', // 'single' | 'all'
+        previewMode: 'month', // 'single' | 'month' | 'all'
         presets: [
           { id: 'pr_1', jobNo: '26021086', location: 'ROYAL HOSPITAL, GHALA', activity: 'SWING DOOR ALIGNMENT TEST.' },
           { id: 'pr_2', jobNo: '26121521', location: 'ROYAL HOSPITAL, GHALA', activity: 'ACS SYSTEM' },
@@ -722,13 +865,19 @@
             if (!parsed.profile) {
               parsed.profile = { empId: '', role: '', company: 'G4S', location: 'Muscat, Oman', phone: '', email: '', photo: '' };
             }
+            if (!parsed.companyLogo) parsed.companyLogo = '';
+            // Ensure all 12 months of 2027 are generated cleanly without wiping existing user entries
+            ensureYearMonthsPresent(parsed, 2027);
             return parsed;
           }
         }
       } catch (e) {
         console.warn('localStorage unavailable', e);
       }
-      return getDefaultState();
+      const def = getDefaultState();
+      def.companyLogo = '';
+      ensureYearMonthsPresent(def, 2027);
+      return def;
     }
 
     function saveState() {
@@ -745,6 +894,8 @@
     let editingEntry = null; // { weekId, type, entryId } | null
     let formJobLines = [{ jobNo: '', location: '', activity: '' }];
     let confirmCallback = null;
+    let weeksMonthFilter = 'DECEMBER -2026';
+    let previewMonthFilter = 'DECEMBER -2026';
 
     // Helpers
     function escapeHtml(str) {
@@ -858,6 +1009,8 @@
 
     // UI Renderers
     function renderHeaderAndStats() {
+      const hdrLogo = document.getElementById('header-company-logo');
+      if (hdrLogo) hdrLogo.src = getCompanyLogo();
       const p = state.profile || {};
       const comp = (p.company || 'G4S').trim();
       document.getElementById('header-emp-name').textContent = `${comp} · ${state.employeeName || 'EMPLOYEE NAME'}`;
@@ -882,7 +1035,8 @@
 
       let totalReg = 0;
       let totalOt = 0;
-      state.weeks.forEach(w => {
+      const activeMonth = wk ? wk.monthLabel : '';
+      state.weeks.filter(w => !activeMonth || w.monthLabel === activeMonth).forEach(w => {
         const wt = calcWeekTotals(w);
         totalReg += wt.regSum;
         totalOt += wt.otSum;
@@ -950,12 +1104,36 @@
     function renderWeekSelects() {
       const selEntry = document.getElementById('input-week');
       const selPrev = document.getElementById('preview-week-select');
-      const optionsHtml = state.weeks.map(w =>
-        `<option value="${w.id}" ${w.id === state.activeWeekId ? 'selected' : ''}>${formatShortDate(w.startDate)} – ${formatShortDate(w.endDate)} (${escapeHtml(w.monthLabel)})</option>`
-      ).join('');
+      const selPrevMonth = document.getElementById('preview-month-select');
+      const selWeeksMonth = document.getElementById('weeks-month-filter');
 
-      selEntry.innerHTML = optionsHtml || '<option value="">Create a week first</option>';
-      selPrev.innerHTML = optionsHtml || '<option value="">No weeks</option>';
+      const months = getUniqueMonths();
+      const groupedHtml = months.map(m => {
+        const wks = state.weeks.filter(w => w.monthLabel === m);
+        return `<optgroup label="${escapeHtml(m)}">` + wks.map(w =>
+          `<option value="${w.id}" ${w.id === state.activeWeekId ? 'selected' : ''}>${formatShortDate(w.startDate)} – ${formatShortDate(w.endDate)}</option>`
+        ).join('') + `</optgroup>`;
+      }).join('');
+
+      selEntry.innerHTML = groupedHtml || '<option value="">Create a week first</option>';
+      selPrev.innerHTML = groupedHtml || '<option value="">No weeks</option>';
+
+      if (selPrevMonth) {
+        if (!months.includes(previewMonthFilter)) {
+          previewMonthFilter = getActiveWeek()?.monthLabel || months[0] || '';
+        }
+        selPrevMonth.innerHTML = months.map(m =>
+          `<option value="${escapeHtml(m)}" ${m === previewMonthFilter ? 'selected' : ''}>${escapeHtml(m)}</option>`
+        ).join('');
+      }
+
+      if (selWeeksMonth) {
+        if (weeksMonthFilter !== 'ALL' && !months.includes(weeksMonthFilter)) {
+          weeksMonthFilter = getActiveWeek()?.monthLabel || 'ALL';
+        }
+        selWeeksMonth.innerHTML = `<option value="ALL" ${weeksMonthFilter === 'ALL' ? 'selected' : ''}>All Months (${state.weeks.length} wks)</option>` +
+          months.map(m => `<option value="${escapeHtml(m)}" ${m === weeksMonthFilter ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('');
+      }
     }
 
     function renderPresetChips() {
@@ -1128,13 +1306,17 @@
     }
 
     function renderWeeksList() {
+      renderWeekSelects();
       const container = document.getElementById('weeks-list');
-      if (!state.weeks.length) {
-        container.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-8 text-center text-sm text-gray-500 border border-gray-200">No weeks yet. Tap <b>New Week</b> to create one.</div>';
+      const filteredWeeks = weeksMonthFilter === 'ALL'
+        ? state.weeks
+        : state.weeks.filter(w => w.monthLabel === weeksMonthFilter);
+      if (!filteredWeeks.length) {
+        container.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-8 text-center text-sm text-gray-500 border border-gray-200">No weeks found for this month. Tap <b>Add Month</b> or <b>New Week</b>.</div>';
         return;
       }
 
-      container.innerHTML = state.weeks.map(w => {
+      container.innerHTML = filteredWeeks.map(w => {
         const t = calcWeekTotals(w);
         const isActive = w.id === state.activeWeekId;
         return `
@@ -1263,11 +1445,7 @@
           <div class="report-sheet-inner">
             <!-- Top Logo -->
             <div style="display:flex;justify-content:flex-end;margin-bottom:2px;">
-              <svg width="88" height="40" viewBox="0 0 120 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="G4S">
-                <text x="2" y="42" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="44" fill="#111111">G</text>
-                <text x="41" y="46" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="50" fill="#E1251B">4</text>
-                <text x="76" y="42" font-family="Arial Black, Helvetica, sans-serif" font-weight="900" font-size="44" fill="#111111">S</text>
-              </svg>
+              <img src="${escapeHtml(getCompanyLogo())}" alt="Company Logo" style="height:44px;width:auto;object-fit:contain;display:block;" />
             </div>
 
             <!-- Title -->
@@ -1386,18 +1564,20 @@
     function renderPdfPreview() {
       renderWeekSelects();
       const btnSingle = document.getElementById('btn-mode-single');
+      const btnMonth = document.getElementById('btn-mode-month');
       const btnAll = document.getElementById('btn-mode-all');
       const selPrev = document.getElementById('preview-week-select');
+      const selPrevMonth = document.getElementById('preview-month-select');
 
-      if (state.previewMode === 'single') {
-        btnSingle.className = 'px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-900 bg-gray-900 text-white transition';
-        btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 bg-white text-gray-700 transition';
-        selPrev.classList.remove('hidden');
-      } else {
-        btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-900 bg-gray-900 text-white transition';
-        btnSingle.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 bg-white text-gray-700 transition';
-        selPrev.classList.add('hidden');
-      }
+      const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-900 bg-gray-900 text-white transition';
+      const idleCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-300 bg-white text-gray-700 transition';
+
+      btnSingle.className = state.previewMode === 'single' ? activeCls : idleCls;
+      btnMonth.className = state.previewMode === 'month' ? activeCls : idleCls;
+      btnAll.className = state.previewMode === 'all' ? activeCls : idleCls;
+
+      selPrev.classList.toggle('hidden', state.previewMode !== 'single');
+      selPrevMonth.classList.toggle('hidden', state.previewMode !== 'month');
 
       const container = document.getElementById('pdf-sheets-container');
       if (!state.weeks.length) {
@@ -1405,9 +1585,12 @@
         return;
       }
 
-      const weeksToRender = state.previewMode === 'all'
-        ? state.weeks
-        : [getActiveWeek()].filter(Boolean);
+      let weeksToRender = state.weeks;
+      if (state.previewMode === 'single') {
+        weeksToRender = [getActiveWeek()].filter(Boolean);
+      } else if (state.previewMode === 'month') {
+        weeksToRender = state.weeks.filter(w => w.monthLabel === previewMonthFilter);
+      }
 
       container.innerHTML = weeksToRender.map(buildSheetHtml).join('');
     }
@@ -1423,6 +1606,8 @@
       document.getElementById('setting-emp-email').value = p.email || '';
 
       renderAvatarEl(document.getElementById('profile-avatar-preview'));
+      const logoPrev = document.getElementById('settings-company-logo-preview');
+      if (logoPrev) logoPrev.src = getCompanyLogo();
       document.getElementById('profile-card-name').textContent = state.employeeName || 'EMPLOYEE NAME';
       const subParts = [p.company || 'G4S', p.role, p.empId ? `ID: ${p.empId}` : ''].filter(Boolean);
       document.getElementById('profile-card-sub').textContent = subParts.join(' · ') || 'Employee Profile';
@@ -1477,10 +1662,112 @@
       saveState();
       renderPdfPreview();
     });
+    document.getElementById('btn-mode-month').addEventListener('click', () => {
+      state.previewMode = 'month';
+      const wk = getActiveWeek();
+      if (wk) previewMonthFilter = wk.monthLabel;
+      saveState();
+      renderPdfPreview();
+    });
     document.getElementById('btn-mode-all').addEventListener('click', () => {
       state.previewMode = 'all';
       saveState();
       renderPdfPreview();
+    });
+    document.getElementById('preview-month-select').addEventListener('change', (e) => {
+      previewMonthFilter = e.target.value;
+      renderPdfPreview();
+    });
+    document.getElementById('weeks-month-filter').addEventListener('change', (e) => {
+      weeksMonthFilter = e.target.value;
+      renderWeeksList();
+    });
+
+    // Auto-select matching week when user picks a Date!
+    document.getElementById('input-date').addEventListener('change', (e) => {
+      const iso = e.target.value;
+      if (!iso) return;
+      let match = state.weeks.find(w => iso >= w.startDate && iso <= w.endDate);
+      if (!match) {
+        const d = parseLocalDate(iso);
+        if (d && !isNaN(d)) {
+          ensureYearMonthsPresent(state, d.getFullYear());
+          match = state.weeks.find(w => iso >= w.startDate && iso <= w.endDate);
+        }
+      }
+      if (match) {
+        state.activeWeekId = match.id;
+        weeksMonthFilter = match.monthLabel;
+        previewMonthFilter = match.monthLabel;
+        saveState();
+        renderWeekSelects();
+        renderHeaderAndStats();
+        renderActiveWeekEntries();
+      }
+    });
+
+    // Generate Month Modal
+    document.getElementById('btn-open-gen-month').addEventListener('click', () => {
+      document.getElementById('modal-gen-month').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-gen-month').addEventListener('click', () => {
+      document.getElementById('modal-gen-month').classList.add('hidden');
+    });
+    document.getElementById('btn-cancel-gen-month').addEventListener('click', () => {
+      document.getElementById('modal-gen-month').classList.add('hidden');
+    });
+    document.getElementById('form-gen-month').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const mIdx = Number(document.getElementById('gm-month').value);
+      const yr = Number(document.getElementById('gm-year').value);
+      if (isNaN(yr) || yr < 2025 || yr > 2040) return;
+      const newWks = generateMonthWeeks(yr, mIdx);
+      let added = 0;
+      newWks.forEach(w => {
+        if (!state.weeks.some(ew => ew.id === w.id || (w.startDate >= ew.startDate && w.startDate <= ew.endDate))) {
+          state.weeks.push(w);
+          added++;
+        }
+      });
+      state.weeks.sort((a, b) => a.startDate.localeCompare(b.startDate));
+      const lbl = `${MONTHS[mIdx]} -${yr}`;
+      weeksMonthFilter = lbl;
+      previewMonthFilter = lbl;
+      const firstMatch = state.weeks.find(w => w.monthLabel === lbl);
+      if (firstMatch) state.activeWeekId = firstMatch.id;
+      saveState();
+      document.getElementById('modal-gen-month').classList.add('hidden');
+      renderWeeksList();
+      renderHeaderAndStats();
+      showToast(added > 0 ? `Added ${added} weeks for ${lbl}` : `${lbl} already exists`);
+    });
+
+    // Company Logo Upload / Reset
+    document.getElementById('input-company-logo').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('Choose a logo under 2 MB');
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.companyLogo = reader.result;
+        saveState();
+        renderHeaderAndStats();
+        renderSettings();
+        showToast('Company logo updated!');
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+    document.getElementById('btn-reset-company-logo').addEventListener('click', () => {
+      state.companyLogo = '';
+      saveState();
+      renderHeaderAndStats();
+      renderSettings();
+      showToast('Restored official G4S logo');
     });
     document.getElementById('preview-week-select').addEventListener('change', (e) => {
       state.activeWeekId = e.target.value;
@@ -1739,11 +2026,13 @@
     });
 
     document.getElementById('btn-reset-demo').addEventListener('click', () => {
-      askConfirm('Load December 2026 Sample', 'Replace current data with your December 2026 timesheet sample?', () => {
+      askConfirm('Load December 2026 Sample', 'Replace current data with your December 2026 timesheet sample + 2027 weekly sheets?', () => {
         state = getDefaultState();
+        state.companyLogo = '';
+        ensureYearMonthsPresent(state, 2027);
         saveState();
         renderTabs();
-        showToast('December 2026 sample loaded');
+        showToast('Dec 2026 sample + all 2027 weeks loaded');
       });
     });
 
