@@ -2232,8 +2232,12 @@
     function updateExtraOtPreview() {
       const box = document.getElementById('extra-ot-preview');
       if (!box) return;
-      if (entryType !== 'regular') {
-        box.classList.add('hidden');
+      if (entryType === 'overtime') {
+        const ot = Number(document.getElementById('input-hours').value || 0);
+        box.innerHTML = ot > 0
+          ? `PDF Output: <b>${formatHours(ot)} hrs</b> will be added to <b>BOTH Regular Hours &amp; Overtime Hours</b> tables`
+          : `Note: Overtime entries automatically add to <b>BOTH Regular Hours &amp; Overtime Hours</b> tables`;
+        box.classList.remove('hidden');
         return;
       }
       const reg = Number(document.getElementById('input-hours').value || 0);
@@ -2367,10 +2371,33 @@
         });
       }
 
+      // When saving a NEW Overtime (OT) entry, ALSO add same hours & details to REGULAR HOURS table!
+      let otAddedToExistingReg = false;
+      if (entryType === 'overtime' && !editingEntry) {
+        if (!Array.isArray(targetWk.regular)) targetWk.regular = [];
+        const existingReg = targetWk.regular.find(r => r.date === dateVal);
+        if (existingReg) {
+          existingReg.hours = (Number(existingReg.hours) || 0) + hoursVal;
+          otAddedToExistingReg = true;
+        } else {
+          targetWk.regular.push({
+            id: uid(),
+            date: dateVal,
+            hours: hoursVal,
+            remarks: remarksVal,
+            items: validItems.map(i => ({ ...i }))
+          });
+        }
+      }
+
       state.activeWeekId = targetWk.id;
       saveState();
       if (entryType === 'regular' && extraOtVal > 0) {
         showToast(`Saved: Regular ${formatHours(savedRegHours)}h + OT ${formatHours(extraOtVal)}h!`);
+      } else if (entryType === 'overtime' && !editingEntry) {
+        showToast(otAddedToExistingReg
+          ? `Saved OT ${formatHours(hoursVal)}h & added to Regular row!`
+          : `Saved to BOTH Regular & Overtime (${formatHours(hoursVal)}h)!`);
       } else {
         showToast(editingEntry ? 'Entry updated!' : 'Entry saved!');
       }
