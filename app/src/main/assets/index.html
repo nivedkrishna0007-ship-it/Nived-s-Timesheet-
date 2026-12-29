@@ -674,6 +674,16 @@
         </button>
       </div>
 
+      <!-- Selection Mode Bar -->
+      <div class="px-4 pt-3 pb-1 flex items-center justify-between gap-2">
+        <div class="inline-flex rounded-full bg-white/10 p-0.5 text-[11px] font-bold">
+          <button type="button" id="cal-mode-day" class="px-3 py-1 rounded-full transition">Pick Day</button>
+          <button type="button" id="cal-mode-range" class="px-3 py-1 rounded-full transition">Set Custom Week</button>
+        </div>
+        <button type="button" id="cal-clear-range" class="hidden text-[11px] font-semibold text-red-400 hover:text-red-300 px-2 py-1">Reset</button>
+      </div>
+      <p id="cal-hint-text" class="px-5 pb-1 text-[10px] text-gray-400">Tap any date (Sun–Sat), or switch to Set Custom Week to pick Start → End dates.</p>
+
       <!-- Weekday Headers -->
       <div class="grid grid-cols-7 px-3 pt-3 pb-1 text-center text-[11px] font-bold tracking-wider">
         <div class="text-gray-300">S</div>
@@ -955,6 +965,9 @@
     let calViewYear = 2026;
     let calViewMonth = 11; // 0-indexed (11 = December)
     let calSelectedIso = '2026-12-27';
+    let calMode = 'range'; // 'day' | 'range'
+    let calRangeStart = '';
+    let calRangeEnd = '';
 
     // Helpers
     function escapeHtml(str) {
@@ -1862,10 +1875,48 @@
       return { reg, ot, special };
     }
 
+    function getRangeMonthLabel(startIso, endIso) {
+      const sd = parseLocalDate(startIso);
+      const ed = parseLocalDate(endIso || startIso);
+      if (!sd) return 'CUSTOM';
+      const sm = MONTHS[sd.getMonth()];
+      const sy = sd.getFullYear();
+      if (!ed || (sd.getMonth() === ed.getMonth() && sd.getFullYear() === ed.getFullYear())) {
+        return `${sm} -${sy}`;
+      }
+      const em = MONTHS[ed.getMonth()];
+      const ey = ed.getFullYear();
+      if (sy === ey) return `${sm} & ${em} -${sy}`;
+      return `${sm} ${sy} & ${em} ${ey}`;
+    }
+
     function renderWeekCalendar() {
       const titleEl = document.getElementById('cal-month-title');
       const gridEl = document.getElementById('cal-days-grid');
       const confirmTxt = document.getElementById('cal-confirm-text');
+      const btnDay = document.getElementById('cal-mode-day');
+      const btnRange = document.getElementById('cal-mode-range');
+      const btnReset = document.getElementById('cal-clear-range');
+      const hintEl = document.getElementById('cal-hint-text');
+
+      const activeModeCls = 'px-3 py-1 rounded-full bg-red-600 text-white transition';
+      const idleModeCls = 'px-3 py-1 rounded-full text-gray-300 hover:text-white transition';
+      btnDay.className = calMode === 'day' ? activeModeCls : idleModeCls;
+      btnRange.className = calMode === 'range' ? activeModeCls : idleModeCls;
+      btnReset.classList.toggle('hidden', calMode !== 'range' || (!calRangeStart && !calRangeEnd));
+
+      if (calMode === 'range') {
+        if (!calRangeStart) {
+          hintEl.textContent = 'Step 1: Tap START date of your week (any day Sun–Sat).';
+        } else if (!calRangeEnd) {
+          hintEl.textContent = `Start: ${formatShortDate(calRangeStart)} — Step 2: Tap END date (including Fri/Sat).`;
+        } else {
+          hintEl.textContent = `Custom week: ${formatShortDate(calRangeStart)} to ${formatShortDate(calRangeEnd)}. Tap button below to apply.`;
+        }
+      } else {
+        hintEl.textContent = 'Tap any single date (Sun–Sat) to select that day and its week.';
+      }
+
       const monthName = MONTHS[calViewMonth].charAt(0) + MONTHS[calViewMonth].slice(1).toLowerCase();
       titleEl.textContent = `${monthName} ${calViewYear}`;
 
@@ -1873,8 +1924,13 @@
       const startOffset = first.getDay(); // 0=SUN
       const cursor = new Date(calViewYear, calViewMonth, 1 - startOffset);
 
-      // Find which week contains calSelectedIso
       const activeWk = state.weeks.find(w => calSelectedIso >= w.startDate && calSelectedIso <= w.endDate) || getActiveWeek();
+
+      let rStart = calRangeStart;
+      let rEnd = calRangeEnd || calRangeStart;
+      if (rStart && rEnd && rStart > rEnd) {
+        const tmp = rStart; rStart = rEnd; rEnd = tmp;
+      }
 
       let html = '';
       for (let i = 0; i < 42; i++) {
@@ -1883,9 +1939,22 @@
         const iso = toIso(d);
         const inMonth = d.getMonth() === calViewMonth;
         const isSat = d.getDay() === 6;
-        const isSelected = iso === calSelectedIso;
-        const inSelectedWeek = activeWk && iso >= activeWk.startDate && iso <= activeWk.endDate;
         const sum = getDaySummary(iso);
+
+        let isSelectedEdge = false;
+        let inHighlightBand = false;
+        let isStartEdge = false;
+        let isEndEdge = false;
+
+        if (calMode === 'range' && rStart) {
+          isStartEdge = iso === rStart;
+          isEndEdge = iso === rEnd;
+          isSelectedEdge = isStartEdge || isEndEdge;
+          inHighlightBand = iso >= rStart && iso <= rEnd;
+        } else {
+          isSelectedEdge = iso === calSelectedIso;
+          inHighlightBand = activeWk && iso >= activeWk.startDate && iso <= activeWk.endDate;
+        }
 
         let badges = '';
         if (sum.special === 'COMP OFF') {
@@ -1899,20 +1968,21 @@
           badges += `<div class="mt-0.5 text-[8px] font-bold px-1 rounded bg-red-600/35 text-red-300 leading-tight">+${formatHours(sum.ot)} OT</div>`;
         }
 
-        const cellBg = isSelected
-          ? 'bg-white/15 ring-1 ring-white/70 rounded-xl'
-          : inSelectedWeek
-            ? 'bg-red-600/15 border-y border-red-500/30'
-            : 'hover:bg-white/5 rounded-lg';
+        let cellBg = 'hover:bg-white/5 rounded-lg';
+        if (isSelectedEdge) {
+          cellBg = 'bg-red-600/30 ring-1 ring-white/80 rounded-xl';
+        } else if (inHighlightBand) {
+          cellBg = 'bg-red-600/18 border-y border-red-500/35';
+        }
 
         const numColor = !inMonth
-          ? 'text-gray-600'
+          ? 'text-gray-500'
           : isSat
             ? 'text-red-400'
             : 'text-white';
 
-        const numBadge = isSelected
-          ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white text-black text-xs font-extrabold">${d.getDate()}</span>`
+        const numBadge = isSelectedEdge
+          ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ${isEndEdge && !isStartEdge ? 'bg-red-600 text-white' : 'bg-white text-black'} text-xs font-extrabold">${d.getDate()}</span>`
           : `<span class="inline-flex items-center justify-center w-6 h-6 text-xs font-bold ${numColor}">${d.getDate()}</span>`;
 
         html += `
@@ -1925,17 +1995,43 @@
 
       gridEl.innerHTML = html;
 
-      // Update bottom pill text
-      const sd = parseLocalDate(calSelectedIso);
-      const dayLabel = sd ? `${sd.getDate()} ${MONTHS[sd.getMonth()].slice(0, 3)}` : calSelectedIso;
-      confirmTxt.textContent = activeWk
-        ? `Select ${dayLabel} (${formatShortDate(activeWk.startDate)} – ${formatShortDate(activeWk.endDate)})`
-        : `Select ${dayLabel}`;
+      // Bottom action pill label
+      if (calMode === 'range') {
+        if (rStart && rEnd && rStart !== rEnd) {
+          confirmTxt.textContent = `Set Week: ${formatShortDate(rStart)} – ${formatShortDate(rEnd)}`;
+        } else if (rStart) {
+          confirmTxt.textContent = `Use ${formatShortDate(rStart)} (tap End date for range)`;
+        } else {
+          confirmTxt.textContent = 'Tap Start & End Dates';
+        }
+      } else {
+        const sd = parseLocalDate(calSelectedIso);
+        const dayLabel = sd ? `${sd.getDate()} ${MONTHS[sd.getMonth()].slice(0, 3)}` : calSelectedIso;
+        confirmTxt.textContent = activeWk
+          ? `Select ${dayLabel} (${formatShortDate(activeWk.startDate)} – ${formatShortDate(activeWk.endDate)})`
+          : `Select ${dayLabel}`;
+      }
 
       gridEl.querySelectorAll('.cal-day-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          calSelectedIso = btn.dataset.calIso;
-          const clickedDate = parseLocalDate(calSelectedIso);
+          const clickedIso = btn.dataset.calIso;
+          if (calMode === 'range') {
+            if (!calRangeStart || (calRangeStart && calRangeEnd)) {
+              calRangeStart = clickedIso;
+              calRangeEnd = '';
+            } else {
+              if (clickedIso < calRangeStart) {
+                calRangeEnd = calRangeStart;
+                calRangeStart = clickedIso;
+              } else {
+                calRangeEnd = clickedIso;
+              }
+            }
+            calSelectedIso = clickedIso;
+          } else {
+            calSelectedIso = clickedIso;
+          }
+          const clickedDate = parseLocalDate(clickedIso);
           if (clickedDate && clickedDate.getMonth() !== calViewMonth) {
             calViewYear = clickedDate.getFullYear();
             calViewMonth = clickedDate.getMonth();
@@ -1951,12 +2047,30 @@
       const dateInputVal = document.getElementById('input-date').value;
       const wk = getActiveWeek();
       calSelectedIso = dateInputVal || (wk ? wk.startDate : toIso(new Date()));
+      calRangeStart = wk ? wk.startDate : '';
+      calRangeEnd = wk ? wk.endDate : '';
       const d = parseLocalDate(calSelectedIso) || new Date();
       calViewYear = d.getFullYear();
       calViewMonth = d.getMonth();
       renderWeekCalendar();
       document.getElementById('modal-week-calendar').classList.remove('hidden');
     }
+
+    document.getElementById('cal-mode-day').addEventListener('click', () => {
+      calMode = 'day';
+      renderWeekCalendar();
+    });
+    document.getElementById('cal-mode-range').addEventListener('click', () => {
+      calMode = 'range';
+      calRangeStart = '';
+      calRangeEnd = '';
+      renderWeekCalendar();
+    });
+    document.getElementById('cal-clear-range').addEventListener('click', () => {
+      calRangeStart = '';
+      calRangeEnd = '';
+      renderWeekCalendar();
+    });
 
     document.getElementById('btn-open-week-calendar').addEventListener('click', openWeekCalendarModal);
     document.getElementById('btn-close-week-calendar').addEventListener('click', () => {
@@ -1979,6 +2093,65 @@
       renderWeekCalendar();
     });
     document.getElementById('cal-confirm-btn').addEventListener('click', () => {
+      if (calMode === 'range' && calRangeStart) {
+        let startIso = calRangeStart;
+        let endIso = calRangeEnd || calRangeStart;
+        if (startIso > endIso) {
+          const tmp = startIso; startIso = endIso; endIso = tmp;
+        }
+
+        // Check if exact week already exists
+        let exact = state.weeks.find(w => w.startDate === startIso && w.endDate === endIso);
+        if (!exact) {
+          // Move any saved entries in [startIso, endIso] cleanly into this custom week (never lose data!)
+          const newWkId = `wk_custom_${startIso.replace(/-/g, '_')}_${endIso.replace(/-/g, '_')}`;
+          const newWk = {
+            id: newWkId,
+            monthLabel: getRangeMonthLabel(startIso, endIso),
+            startDate: startIso,
+            endDate: endIso,
+            regular: [],
+            overtime: []
+          };
+          state.weeks.forEach(w => {
+            const keepReg = [];
+            (w.regular || []).forEach(e => {
+              if (e.date >= startIso && e.date <= endIso) newWk.regular.push(e);
+              else keepReg.push(e);
+            });
+            w.regular = keepReg;
+
+            const keepOt = [];
+            (w.overtime || []).forEach(e => {
+              if (e.date >= startIso && e.date <= endIso) newWk.overtime.push(e);
+              else keepOt.push(e);
+            });
+            w.overtime = keepOt;
+          });
+          // Drop completely empty auto-generated weeks fully inside the new custom range
+          state.weeks = state.weeks.filter(w => {
+            const empty = (!w.regular || w.regular.length === 0) && (!w.overtime || w.overtime.length === 0);
+            const inside = w.startDate >= startIso && w.endDate <= endIso;
+            return !(empty && inside);
+          });
+          state.weeks.push(newWk);
+          state.weeks.sort((a, b) => a.startDate.localeCompare(b.startDate));
+          exact = newWk;
+        }
+
+        state.activeWeekId = exact.id;
+        weeksMonthFilter = exact.monthLabel;
+        previewMonthFilter = exact.monthLabel;
+        document.getElementById('input-date').value = startIso;
+        saveState();
+        renderWeekSelects();
+        renderHeaderAndStats();
+        renderActiveWeekEntries();
+        document.getElementById('modal-week-calendar').classList.add('hidden');
+        showToast(`Week set: ${formatShortDate(startIso)} – ${formatShortDate(endIso)}`);
+        return;
+      }
+
       const iso = calSelectedIso;
       document.getElementById('input-date').value = iso;
       let match = state.weeks.find(w => iso >= w.startDate && iso <= w.endDate);
